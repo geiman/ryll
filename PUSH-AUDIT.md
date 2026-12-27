@@ -622,6 +622,12 @@ canonical copy lives in shakenfist/development at
   or to tests which sit outside a Python package.
 <!-- shared-block-end -->
 
+!!! note "In this project"
+
+    ryll has no Python package. `tools/test-*.py` and
+    `tools/test-*.sh` are the tooling tests the last bullet exempts,
+    and product tests live in each crate's `tests/`.
+
 <!-- shared-block: evidence-controls v1 -->
 Evidence discipline (shared block; do not edit -- the canonical
 copy lives in shakenfist/development at
@@ -775,6 +781,12 @@ canonical copy lives in shakenfist/development at
   here, or as a plan of its own -- and leave the decision with
   the operator.
 <!-- shared-block-end -->
+
+!!! note "In this project"
+
+    ryll has not adopted a reading guide: there is no
+    `docs/reading-guide.md`, so this block is informational until
+    one exists.
 
 <!-- shared-block: plan-phase-references v1 -->
 Plan phase references (shared block; do not edit -- the canonical

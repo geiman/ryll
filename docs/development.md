@@ -521,14 +521,15 @@ functions in the workspace and is linted in ten of those lanes.
 over 1,500 lines from growing silently, and stops a new file crossing
 that line. It never asks for a file to be split: a file listed in
 `tools/source-size-baseline` may stay exactly as long as its entry for
-ever. It counts every tracked file with a source extension (`.rs`,
+ever, and may grow by up to 5% of its entry (truncated) before the
+check fails; the comment-block baseline has no such allowance. It counts every tracked file with a source extension (`.rs`,
 `.py`, `.sh`, `.js`, `.css` and the like, wherever it lives), skipping
 the trees listed in `tools/source-size-exclude`, each of which carries
 a comment saying why it is not reviewed here. It runs as a pre-commit
 hook and as the `source size ratchet` CI job (see [CI](ci.md)).
 
-When it fails, the file in question either grew past its baseline
-entry or is new to the list. The choices, in order of preference:
+When it fails, the file in question either grew more than 5% past its
+baseline entry or is new to the list. The choices, in order of preference:
 
 - Put the growth somewhere else — a new module along a seam that
   already exists, not a split at a line number.

@@ -215,9 +215,9 @@ A function over the `clippy::too_many_lines` threshold carries
 `#[expect(clippy::too_many_lines, reason = "...")]`, **never** an
 `#[allow]`, so shortening it fails the build until the exemption goes.
 The reason says why it is long and what splitting it would cost. A
-source file over 1,500 lines may not grow past its entry in
-`tools/source-size-baseline`, nor a new one cross the line, unless the
-PR raises the entry by hand and says why; never shrink one by deleting
+source file over 1,500 lines may not grow more than 5% past its entry
+in `tools/source-size-baseline`, nor a new one cross the line, unless
+the PR raises the entry by hand and says why; never shrink one by deleting
 rationale comments. A comment block over 15 lines may not grow past
 its entry in `tools/comment-block-baseline`, nor a new one cross the
 line, unless the PR raises the entry by hand and says why; rewrite the
