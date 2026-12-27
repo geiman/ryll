@@ -32,4 +32,10 @@ ignore = [
     # upgrade reaches the fix.
     # See PLAN-supply-chain-followups.md item 9.
     "RUSTSEC-2026-0620",
+
+    # zbus stops reading after a message with an unknown header field.
+    # Only accesskit's screen-reader support uses zbus here, and no
+    # released accesskit accepts the fixed zbus 6.9.0.
+    # See PLAN-supply-chain-followups.md item 10.
+    "RUSTSEC-2026-0724",
 ]
