@@ -232,6 +232,26 @@ gh api repos/shakenfist/ryll/actions/permissions/fork-pr-contributor-approval \
   --jq .approval_policy
 ```
 
+Both halves of that arrangement — a guard on each lane and an approval
+gate in front of all of them — are declared to the fleet audit in
+`.github/fork-posture.json` as posture `both`, pointing back at this
+section. Beside it, `.github/fork-exposure.json` carries one entry per
+self-hosted job a pull request reaches, saying what each does with the
+checkout: `RUNS_PR_CODE` for the lanes that build or test the branch,
+`READS_PR_CODE` for `gitleaks` and the mermaid lint, `NO_CHECKOUT` for
+`check_paths` and the gates. What a maintainer approves is a fork's
+code starting on a runner holding the mesh key, and the approval
+screen names none of the jobs it is about to start; the inventory is
+where that is written down. It is a statement, not a check: nothing
+compares an entry against its job, so adding a job means writing its
+entry, and changing what a job does means rewriting one. The five
+fork-reachable jobs that carry no guard — `check_paths` in both
+workflows, `gitleaks`, and `Can see status` and `Can enqueue` — carry
+an `audit-ok: fork-guards` comment on their `runs-on:` instead, with
+the same reason `tools/check-fork-guards.py`'s own allowlist records.
+`Can merge` is in that allowlist too and needs no comment: it runs
+only on `merge_group`, which no fork reaches.
+
 ### Linting the workflow files
 
 `actionlint` lints `.github/workflows/*.yml` from the
