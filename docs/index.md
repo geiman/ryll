@@ -99,6 +99,7 @@ both ends of the traffic through the proxy. This would allow:
 - [RDP mode internals](rdp-mode-internals.md) - The IronRDP servers, takeover, the display and input handlers, and reconnect
 - [Multi-mode feature parity](multi-mode-parity.md) - Which features work in GUI, headless, web, and RDP modes
 - [Extending ryll](extending.md) - Where a new CLI option, statistic or protocol message has to land
+- [Reading guide](reading-guide.md) - An order to read the code in, and what to look at in each part
 - [Development](development.md) - Building, testing, and contributing
 - [macOS Development](development-macos.md) - Build and test locally on macOS
 - [Continuous integration](ci.md) - The two CI tiers, the merge queue, and where binaries come from
