@@ -217,8 +217,9 @@ in. It knows SPICE and nothing about any frontend.
   cannot be dropped, which is exactly why state lives here and events
   do not.
 * `src/encoder/` -- `FrameSource` and `FrameRef`
-  (`frame_source.rs`), `H264Encoder` and `EncodedFrame` (`h264.rs`),
-  and `EncoderTask` with `EncoderControl` (`task.rs`). **Look at**
+  (`frame_source.rs`), `EncodedFrame` and `EncoderControl`
+  (`types.rs`), `H264Encoder` (`h264.rs`), and `EncoderTask`
+  (`task.rs`). **Look at**
   the task's contract: a frame-rate cap, encode when a frame is
   available, keyframe on demand, and a consecutive-failure budget
   before it gives up. `SyntheticFrameSource` is what lets the
@@ -338,8 +339,9 @@ carry it. Read `docs/rdp-mode-internals.md` first.
   `run_connection` consumes its channels, so each attempt gets fresh
   ones and `SessionLink` joins them to the fixed channels the RDP
   server holds.
-* `shakenfist-spice-rdp/src/lib.rs` -- `serve`, `RdpServerHandle`,
-  `SessionHandles`. **Look at** the threading note: IronRDP's server
+* `shakenfist-spice-rdp/src/server.rs` -- `serve` and
+  `RdpServerHandle` (`lib.rs` is the module list and public surface,
+  and holds `SessionHandles`). **Look at** the threading note: IronRDP's server
   type is not `Send`, so it runs on an OS thread with a
   current-thread runtime and talks to the session only through `Send`
   handles. That constraint explains the shape of everything else in

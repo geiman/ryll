@@ -27,6 +27,10 @@
     "exposure": "READS_PR_CODE",
     "reason": "Installs its own gitleaks binary and scans the tree and history as data, executing none of it. On a fork pull request .gitleaks.toml and .gitleaksignore are first replaced with the base branch's, and the pull request's own commits are re-scanned through a textconv, so the fork cannot silence it. This is the one lane a fork pull request still runs."
   },
+  "ci.yml:automated_reviewer": {
+    "exposure": "RUNS_PR_CODE",
+    "reason": "Calls shakenfist/actions' pr-auto-review.yml, whose review job holds [self-hosted, claude-code], checks out the merge ref and runs an agent over it. The fork guard lives in that called workflow, so it cannot be read here and there is no local runs-on: to carry a comment."
+  },
   "ci.yml:shellcheck": {
     "exposure": "RUNS_PR_CODE",
     "reason": "Runs tools/run-shellcheck.sh, the actionlint pre-commit hook and a dozen tools/test-*.sh and tools/*.py checkers, all from the checkout. Fork-guarded, and an external run waits for approval."

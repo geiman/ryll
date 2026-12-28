@@ -14,6 +14,7 @@
 19 19 .cargo/audit.toml
 16 16 .github/actions/cargo-cache/action.yml
 198 47 .github/workflows/ci.yml
+40 22 .github/workflows/codeql-analysis.yml
 146 38 .github/workflows/fuzz.yml
 110 54 .github/workflows/pr-re-review.yml
 18 18 .github/workflows/pr-retest.yml
