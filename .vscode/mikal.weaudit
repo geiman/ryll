@@ -1228,14 +1228,6 @@
       "author": "mikal"
     },
     {
-      "path": ".cargo/audit.toml",
-      "author": "mikal"
-    },
-    {
-      "path": ".cargo",
-      "author": "mikal"
-    },
-    {
       "path": "ryll/src/lock_keys.rs",
       "author": "mikal"
     },
@@ -1625,10 +1617,6 @@
     },
     {
       "path": "AGENTS.md",
-      "author": "mikal"
-    },
-    {
-      "path": "deny.toml",
       "author": "mikal"
     },
     {
