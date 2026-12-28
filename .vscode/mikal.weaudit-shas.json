@@ -29,10 +29,6 @@
       "sha": "55c965c127be1f6fb342d431401c90f799ae0ddc",
       "date": "2026-12-09"
     },
-    ".github/workflows/ci.yml": {
-      "sha": "c376eee05989881d78c032d129e170d738924a2d",
-      "date": "2026-12-21"
-    },
     ".github/workflows/codeql-analysis.yml": {
       "sha": "d47d989db0b635f5c811da4f06f0607bcfdaf526",
       "date": "2026-12-18"
@@ -89,14 +85,6 @@
       "sha": "1f53f681ae0be57f075ddf35696097b2771a9b0e",
       "date": "2026-11-08"
     },
-    ".pre-commit-config.yaml": {
-      "sha": "db5822f19de2fc170cbcb4094d806457bdcb9098",
-      "date": "2026-12-22"
-    },
-    "AGENTS.md": {
-      "sha": "a2485302c8d5df2794514f9c65b2e54d60059985",
-      "date": "2026-12-22"
-    },
     "ARCHITECTURE.md": {
       "sha": "397227109d65592816c4ae3a61bcb8e328ccfb4e",
       "date": "2026-12-22"
@@ -116,10 +104,6 @@
     "PLAN-TEMPLATE.md": {
       "sha": "c0fc58b147072382bc18fe444c9a7b0ca5e56265",
       "date": "2026-12-11"
-    },
-    "PUSH-AUDIT.md": {
-      "sha": "84cd3c3ce48093755481caac4344f47da8ebc957",
-      "date": "2026-12-22"
     },
     "README.md": {
       "sha": "f934640d564836b06f3b459769e1f571be011179",
@@ -145,10 +129,6 @@
       "sha": "75e78054a639c07f2a1a79069817295b809fef37",
       "date": "2026-12-21"
     },
-    "docs/ci.md": {
-      "sha": "75c72c2b181b161db2230ab7f7193074ef6fdd1b",
-      "date": "2026-12-21"
-    },
     "docs/configuration.md": {
       "sha": "a0830c7cc03c3825271600c48f395353f60f245b",
       "date": "2026-12-21"
@@ -164,10 +144,6 @@
     "docs/development-macos.md": {
       "sha": "9c73a23c9efb5174a2045210cdd42f85905b315a",
       "date": "2026-11-29"
-    },
-    "docs/development.md": {
-      "sha": "b53f0de76030fb71cdafa1f8c8da855aec8b8fb7",
-      "date": "2026-12-21"
     },
     "docs/device-redirection.md": {
       "sha": "afde9f71912318dee6cc6adaac5f4dd7812182d3",
@@ -1336,10 +1312,6 @@
     "tools/source-size-exclude": {
       "sha": "f85e09343c99de79779cb80caf0c06a320183904",
       "date": "2026-11-23"
-    },
-    "tools/source-size-ratchet.py": {
-      "sha": "9418050c80fcc4f70fb90bf3fb696818a2bba178",
-      "date": "2026-12-22"
     },
     "tools/start-desktop-qemu.sh": {
       "sha": "6d18104306851bcd1b1165fa47fa694da06af9f2",

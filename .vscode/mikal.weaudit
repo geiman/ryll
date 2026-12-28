@@ -1364,27 +1364,11 @@
       "author": "mikal"
     },
     {
-      "path": ".github/workflows/ci.yml",
-      "author": "mikal"
-    },
-    {
-      "path": ".github/workflows",
-      "author": "mikal"
-    },
-    {
       "path": "docs/channel-diagnostics-audit.md",
       "author": "mikal"
     },
     {
-      "path": "docs/ci.md",
-      "author": "mikal"
-    },
-    {
       "path": "docs/configuration.md",
-      "author": "mikal"
-    },
-    {
-      "path": "docs/development.md",
       "author": "mikal"
     },
     {
@@ -1524,10 +1508,6 @@
       "author": "mikal"
     },
     {
-      "path": "tools/source-size-ratchet.py",
-      "author": "mikal"
-    },
-    {
       "path": "tools/rdp-smoke.py",
       "author": "mikal"
     },
@@ -1545,10 +1525,6 @@
     },
     {
       "path": "tools/check-lockfile-versions.py",
-      "author": "mikal"
-    },
-    {
-      "path": ".pre-commit-config.yaml",
       "author": "mikal"
     },
     {
@@ -1592,10 +1568,6 @@
       "author": "mikal"
     },
     {
-      "path": "PUSH-AUDIT.md",
-      "author": "mikal"
-    },
-    {
       "path": "ARCHITECTURE.md",
       "author": "mikal"
     },
@@ -1613,10 +1585,6 @@
     },
     {
       "path": "STYLEGUIDE.md",
-      "author": "mikal"
-    },
-    {
-      "path": "AGENTS.md",
       "author": "mikal"
     },
     {
