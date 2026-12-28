@@ -817,7 +817,7 @@ canonical copy lives in shakenfist/development at
 !!! note "In this project"
 
     ryll's reading guide is `docs/reading-guide.md`, so this block
-    applies: a diff that adds, moves or renames a file the guide
+    applies: a diff that adds, moves, splits or renames a file the guide
     names updates the guide in the same branch.
 
 <!-- shared-block: plan-phase-references v1 -->

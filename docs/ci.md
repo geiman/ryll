@@ -241,17 +241,20 @@ checkout: `RUNS_PR_CODE` for the lanes that build or test the branch,
 `READS_PR_CODE` for `gitleaks` and the mermaid lint, `NO_CHECKOUT` for
 `check_paths` and the gates. `automated_reviewer` is `RUNS_PR_CODE`: it
 checks out the merge ref and runs an agent over it, in a called
-workflow. What a maintainer approves is a fork's
-code starting on a runner holding the mesh key, and the approval
-screen names none of the jobs it is about to start; the inventory is
-where that is written down. It is a statement, not a check: nothing
-compares an entry against its job, so adding a job means writing its
-entry, and changing what a job does means rewriting one. The five
-fork-reachable jobs that carry no guard — `check_paths` in both
-workflows, `gitleaks`, and `Can see status` and `Can enqueue` — carry
-an `audit-ok: fork-guards` comment immediately above their `runs-on:`
-instead, with
-the same reason `tools/check-fork-guards.py`'s own allowlist records.
+workflow. What a maintainer approves is a fork's code starting on a
+runner holding the mesh key, and the approval screen names none of the
+jobs it is about to start; the inventory is where that is written
+down. Its scope is the `pull_request` workflows, the same as
+`tools/check-fork-guards.py`; the `issue_comment` lanes
+(`pr-re-review.yml`, `pr-retest.yml`) are outside it, and are gated by
+`pr-bot-trigger` as described above. It is a statement, not a check:
+nothing compares an entry against its job, so adding a job means
+writing its entry, and changing what a job does means rewriting one.
+The five fork-reachable jobs that carry no guard — `check_paths` in
+both workflows, `gitleaks`, and `Can see status` and `Can enqueue` —
+carry an `audit-ok: fork-guards` comment immediately above their
+`runs-on:` instead, with the same reason
+`tools/check-fork-guards.py`'s own allowlist records.
 `Can merge` is in that allowlist too and needs no comment: it runs
 only on `merge_group`, which no fork reaches. The seventh entry,
 `automated_reviewer`, is guarded in `shakenfist/actions`'

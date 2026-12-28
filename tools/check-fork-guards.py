@@ -118,9 +118,9 @@ ALLOWED = {
     # persistent static pool.
     ('ci.yml', 'check_paths'): 'no checkout on pull_request',
     ('codeql-analysis.yml', 'check_paths'): 'no checkout on pull_request',
-    # The three gates run a jq expression over the needs context. They
-    # check out nothing.
-    ('ci.yml', 'can_see_status'): 'jq over the needs context, no checkout',
+    # The gates check out nothing: can_see_status runs `true`, the other
+    # two a jq expression over the needs context.
+    ('ci.yml', 'can_see_status'): 'runs `true`, no checkout',
     ('ci.yml', 'can_enqueue'): 'jq over the needs context, no checkout',
     ('ci.yml', 'can_merge'): 'jq over the needs context, no checkout',
     # A cross-repository reusable workflow call. The guard lives in

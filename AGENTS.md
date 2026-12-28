@@ -30,6 +30,7 @@ Related repositories:
 | Why is it built this way? | [`docs/design-decisions.md`](docs/design-decisions.md) |
 | How do I build, test and debug it? | [`docs/development.md`](docs/development.md) |
 | Where does a new CLI option, statistic or protocol message go? | [`docs/extending.md`](docs/extending.md) |
+| Where do I start reading the code? | [`docs/reading-guide.md`](docs/reading-guide.md) |
 | How does CI work, and what gates a PR? | [`docs/ci.md`](docs/ci.md) |
 | What does the SPICE wire protocol handling do? | [`docs/spice-protocol.md`](docs/spice-protocol.md) |
 | How are surfaces composited and audio played? | [`docs/rendering-pipeline.md`](docs/rendering-pipeline.md) |

@@ -53,7 +53,7 @@
   },
   "ci.yml:skillsaw": {
     "exposure": "RUNS_PR_CODE",
-    "reason": "Runs `pre-commit run skillsaw` over the agent context with the branch's .pre-commit-config.yaml, and skillsaw imports the branch's .skillsaw.yaml custom-rules as Python. Fork-guarded, and an external run waits for approval."
+    "reason": "Runs `pre-commit run skillsaw` over the agent context and tools/test-wave0-scan.sh from the checkout. The branch's .pre-commit-config.yaml chooses the hook repo and rev, so a fork chooses which code pre-commit builds and runs. Fork-guarded, and an external run waits for approval."
   },
   "ci.yml:can_see_status": {
     "exposure": "NO_CHECKOUT",
@@ -73,7 +73,7 @@
   },
   "mermaid-lint.yml:mermaid-lint": {
     "exposure": "READS_PR_CODE",
-    "reason": "The checker comes from shakenfist/actions at @main, not from the checkout, and renders the branch's tracked markdown as data inside a --network none container. It reads tools/mermaid-lint-exclude from the branch and executes nothing from it. The job is fork-guarded anyway, because a fork can still edit this workflow."
+    "reason": "The checker comes from shakenfist/actions at @main, not from the checkout, and renders the branch's tracked markdown as data inside a --network none container. It reads tools/mermaid-lint-exclude if the branch carries one, and executes nothing from it. The job is fork-guarded anyway, because a fork can still edit this workflow."
   },
   "proxmox-functional.yml:proxmox-functional": {
     "exposure": "RUNS_PR_CODE",
