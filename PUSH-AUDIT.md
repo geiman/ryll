@@ -200,15 +200,15 @@ the range you asked for has an empty diff. An empty range
 is reported at the top of the run and again in the closing
 summary, because by then the first one has scrolled away.
 
-The two differ on the range left to default. `wave1.sh`
-exits 6 when `develop...HEAD` is empty: build, lint and
-tests passing says nothing about a diff nobody looked at,
-and a green summary after a ten-minute Docker cycle reads
-as though it did. `wave2-mechanical.sh` prints the same
-warning and still exits 0 — it reports findings as text
-rather than as a status, and that is its documented
-contract. Neither fails on a range that will not resolve
-at all: a shallow clone with no `develop` stays a NOTE.
+The commands below set `AUDIT_BASE` explicitly, so for
+both scripts an unresolvable `origin/develop` (no fetch
+yet, a remote not named `origin`, a shallow clone) or an
+empty range is exit 6. A script's own NOTE-and-skip
+behaviour applies only when both variables are left
+entirely unset: `wave1.sh` still exits 6 on an empty
+`develop...HEAD`, while `wave2-mechanical.sh` prints the
+warning and exits 0, because it reports findings as text
+rather than as a status.
 
 Exactly two of wave 1's checks read each file at
 `AUDIT_HEAD` rather than out of the working tree, and both
@@ -254,6 +254,7 @@ is fixed, or declined in writing in the master plan".
 Run the consolidated script (one approval):
 
 ```
+git fetch origin develop
 AUDIT_BASE="${AUDIT_BASE:-origin/develop}" tools/audit/wave1.sh
 ```
 
