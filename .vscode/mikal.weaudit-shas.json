@@ -1,6 +1,10 @@
 {
   "version": 1,
   "files": {
+    ".cargo/audit.toml": {
+      "sha": "c42565efb64d7a41a543e885fa13e29d60b80907",
+      "date": "2026-12-29"
+    },
     ".devcontainer/Dockerfile": {
       "sha": "6c9fd633d49a305acf0f3d108692db3484b46e2e",
       "date": "2026-11-08"
@@ -28,6 +32,10 @@
     ".github/actions/cargo-cache/action.yml": {
       "sha": "55c965c127be1f6fb342d431401c90f799ae0ddc",
       "date": "2026-12-09"
+    },
+    ".github/workflows/ci.yml": {
+      "sha": "a5a71565c6b6d2fca911b9eef003b9f34d129d4c",
+      "date": "2026-12-29"
     },
     ".github/workflows/codeql-analysis.yml": {
       "sha": "d47d989db0b635f5c811da4f06f0607bcfdaf526",
@@ -85,6 +93,14 @@
       "sha": "1f53f681ae0be57f075ddf35696097b2771a9b0e",
       "date": "2026-11-08"
     },
+    ".pre-commit-config.yaml": {
+      "sha": "518771c89b188ed4d21b20f6381b88fdbbc5fa3a",
+      "date": "2026-12-29"
+    },
+    "AGENTS.md": {
+      "sha": "2d4480cf50dc43af0449157b27e995e38ad2e5b0",
+      "date": "2026-12-29"
+    },
     "ARCHITECTURE.md": {
       "sha": "397227109d65592816c4ae3a61bcb8e328ccfb4e",
       "date": "2026-12-22"
@@ -104,6 +120,10 @@
     "PLAN-TEMPLATE.md": {
       "sha": "c0fc58b147072382bc18fe444c9a7b0ca5e56265",
       "date": "2026-12-11"
+    },
+    "PUSH-AUDIT.md": {
+      "sha": "70690913cf990d3a8152d483d897d4766fa64ac6",
+      "date": "2026-12-29"
     },
     "README.md": {
       "sha": "f934640d564836b06f3b459769e1f571be011179",
@@ -125,9 +145,17 @@
       "sha": "aae995e6645b33813fb2570d0e0819a5be05c9e3",
       "date": "2026-11-23"
     },
+    "deny.toml": {
+      "sha": "fec1e00618a42b0b36dfaa71b510441729ecc07a",
+      "date": "2026-12-29"
+    },
     "docs/channel-diagnostics-audit.md": {
       "sha": "75e78054a639c07f2a1a79069817295b809fef37",
       "date": "2026-12-21"
+    },
+    "docs/ci.md": {
+      "sha": "0d92fe9767c5ff439644953da9128d61baa160bc",
+      "date": "2026-12-29"
     },
     "docs/configuration.md": {
       "sha": "a0830c7cc03c3825271600c48f395353f60f245b",
@@ -144,6 +172,10 @@
     "docs/development-macos.md": {
       "sha": "9c73a23c9efb5174a2045210cdd42f85905b315a",
       "date": "2026-11-29"
+    },
+    "docs/development.md": {
+      "sha": "a5e91c5aff045c0b03d1bb5ed46fb19f58258fca",
+      "date": "2026-12-29"
     },
     "docs/device-redirection.md": {
       "sha": "afde9f71912318dee6cc6adaac5f4dd7812182d3",
@@ -220,6 +252,10 @@
     "docs/web-frontend.md": {
       "sha": "679d6399bb650f3e9f6dcfa9ef558997b446099c",
       "date": "2026-12-18"
+    },
+    "docs/web-mode-internals.md": {
+      "sha": "65c3d0b129ec71a6b9ef40c2fe0624e5d0839797",
+      "date": "2026-12-29"
     },
     "examples/control-socket-demo.py": {
       "sha": "1e39ea70aaa51526508b15997706449a378ce09a",
@@ -504,6 +540,10 @@
     "ryll/src/web/server.rs": {
       "sha": "3f722bf71f6f5c16ba87baea7371820d1d1b49b6",
       "date": "2026-12-21"
+    },
+    "ryll/src/web/signalling.rs": {
+      "sha": "c87eec67372c0be319b26bffc1856699f6e1a27f",
+      "date": "2026-12-29"
     },
     "scripts/check-rust.sh": {
       "sha": "6b134226743b654c751c04352cc9072f20476bb9",
@@ -1089,6 +1129,10 @@
       "sha": "80cff3064da9be52babe5a6bf224d2680191eba2",
       "date": "2026-12-22"
     },
+    "shakenfist-spice-webrtc/src/offer.rs": {
+      "sha": "bac89016c5c08208278d69ba14b816477914da08",
+      "date": "2026-12-29"
+    },
     "shakenfist-spice-webrtc/src/pcm_opus.rs": {
       "sha": "d69b7b26eb024ba7986802d739b3968ef150e9f4",
       "date": "2026-12-13"
@@ -1312,6 +1356,10 @@
     "tools/source-size-exclude": {
       "sha": "f85e09343c99de79779cb80caf0c06a320183904",
       "date": "2026-11-23"
+    },
+    "tools/source-size-ratchet.py": {
+      "sha": "815fb268f3f20db5e8430d9436fb91906861e3d9",
+      "date": "2026-12-29"
     },
     "tools/start-desktop-qemu.sh": {
       "sha": "6d18104306851bcd1b1165fa47fa694da06af9f2",
