@@ -45,7 +45,7 @@ pub const DEFAULT_GLZ_DICT_CAP_BYTES: usize = 256 * 1024 * 1024;
 ///
 /// Backed by a byte-bounded LRU ([`ByteBoundedLru`]) so the
 /// dictionary cannot grow without bound on workloads where the
-/// server never sends a sliding-window `inval_*`.  See
+/// server's `win_head_dist` never lets go of anything.  See
 /// `docs/plans/PLAN-stream-caps-and-flap.md` for the motivating
 /// session traces.
 pub struct GlzDictionary {
@@ -112,6 +112,10 @@ impl GlzDictionary {
     /// tombstoned so later cross-frame references to them fail
     /// fast rather than waiting for an image that is not coming
     /// back; inserting an id clears any tombstone it had.
+    ///
+    /// `pixels` have to be in the order the image was sent in, which is
+    /// not that of [`decompress_glz`]'s result if it was bottom-up.
+    /// [`decompress_glz_and_insert`] sees to that.
     pub fn insert(&self, image_id: u64, pixels: Vec<u8>) {
         let mut evicted_keys: Vec<u64> = Vec::new();
         let outcome = self
@@ -295,6 +299,54 @@ fn skip_unsatisfied_reference(out_idx: usize, length: usize, output_size: usize)
         .min(output_size)
 }
 
+/// Decompress a GLZ image, taking what it refers to from `dictionary`.
+///
+/// The rows are returned from the top down. A later image refers to this
+/// one's pixels in the order they were sent, which for a bottom-up image
+/// is the other way round, so these pixels are the wrong ones to insert
+/// into the dictionary: use [`decompress_glz_and_insert`] for that.
+pub async fn decompress_glz(data: &[u8], dictionary: &GlzDictionary) -> Result<DecompressedImage> {
+    let (mut image, top_down) = decode_as_sent(data, dictionary).await?;
+    if !top_down {
+        image.pixels = flipped(&image);
+    }
+    Ok(image)
+}
+
+/// Decompress a GLZ image as [`decompress_glz`] does, and insert it into
+/// `dictionary` for later images to refer to, waking any that wait for it.
+///
+/// An image that fails to decode is not inserted, nor does it replace one
+/// with its id. An image larger than the dictionary's cap is returned but
+/// not inserted either. Evicting the images that `win_head_dist` puts out
+/// of reach is up to the caller.
+pub async fn decompress_glz_and_insert(
+    data: &[u8],
+    dictionary: &GlzDictionary,
+) -> Result<DecompressedImage> {
+    let (mut image, top_down) = decode_as_sent(data, dictionary).await?;
+    let to_draw = if top_down {
+        image.pixels.clone()
+    } else {
+        flipped(&image)
+    };
+    let as_sent = std::mem::replace(&mut image.pixels, to_draw);
+    dictionary.insert(image.image_id, as_sent);
+    Ok(image)
+}
+
+/// The image's pixels with the order of its rows reversed.
+fn flipped(image: &DecompressedImage) -> Vec<u8> {
+    let row_bytes = image.width as usize * 4;
+    let mut out = Vec::with_capacity(image.pixels.len());
+    for row in image.pixels.chunks_exact(row_bytes).rev() {
+        out.extend_from_slice(row);
+    }
+    out
+}
+
+/// Decompress a GLZ image, leaving its rows in the order they were sent.
+/// Also returns whether that is from the top down.
 #[expect(
     clippy::too_many_lines,
     reason = "the GLZ format's decode loop. One pass over the compressed bytes \
@@ -304,7 +356,10 @@ fn skip_unsatisfied_reference(out_idx: usize, length: usize, output_size: usize)
      branch reads and writes both cursors and the output buffer, so an \
      extracted arm would take and return all three"
 )]
-pub async fn decompress_glz(data: &[u8], dictionary: &GlzDictionary) -> Result<DecompressedImage> {
+async fn decode_as_sent(
+    data: &[u8],
+    dictionary: &GlzDictionary,
+) -> Result<(DecompressedImage, bool)> {
     if data.len() < 33 {
         return Err(anyhow!("GLZ data too short for header"));
     }
@@ -664,18 +719,8 @@ pub async fn decompress_glz(data: &[u8], dictionary: &GlzDictionary) -> Result<D
         "decode loop left out_idx past the end of the output: {out_idx} > {output_size}"
     );
 
-    if !top_down {
-        let row_bytes = width as usize * 4;
-        let mut flipped = vec![0u8; output.len()];
-        for y in 0..height as usize {
-            let src = y * row_bytes;
-            let dst = (height as usize - 1 - y) * row_bytes;
-            flipped[dst..dst + row_bytes].copy_from_slice(&output[src..src + row_bytes]);
-        }
-        output = flipped;
-    }
-
     DecompressedImage::new_glz(width, height, output, image_id, win_head_dist)
+        .map(|image| (image, top_down))
         .ok_or_else(|| anyhow!("GLZ image dimensions refused: {}x{}", width, height))
 }
 

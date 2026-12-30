@@ -17,9 +17,9 @@ use crate::{
     ByteCounter, CaptureSink, LogConfig, NotificationEntry, NotificationSource, TrafficSink,
 };
 use shakenfist_spice_compression::{
-    best_for_platform, decompress_glz, decompress_lz, decompress_spice_lz4, limits, quic_decode,
-    video, DecompressedImage, GlzDictionary, JpegDecoder, VideoDecoder, VideoDecoderError,
-    SPICE_VIDEO_CODEC_TYPE_H264, SPICE_VIDEO_CODEC_TYPE_MJPEG,
+    best_for_platform, decompress_glz_and_insert, decompress_lz, decompress_spice_lz4, limits,
+    quic_decode, video, DecompressedImage, GlzDictionary, JpegDecoder, VideoDecoder,
+    VideoDecoderError, SPICE_VIDEO_CODEC_TYPE_H264, SPICE_VIDEO_CODEC_TYPE_MJPEG,
 };
 use shakenfist_spice_protocol::constants::{bitmap_flags, bitmap_fmt, ropd, stream_flags};
 use shakenfist_spice_protocol::link::{H264Offer, SpiceStream};
@@ -2662,7 +2662,7 @@ impl DisplayChannel {
                     );
                     None
                 } else {
-                    match decompress_glz(&image_data[4..], &self.glz_dictionary).await {
+                    match decompress_glz_and_insert(&image_data[4..], &self.glz_dictionary).await {
                         Ok(img) => Some(img),
                         Err(e) => {
                             warn_once!(
@@ -2717,18 +2717,19 @@ impl DisplayChannel {
                         img_desc.width as usize,
                         img_desc.height as usize,
                     ) {
-                        Ok(glz_data) => match decompress_glz(&glz_data, &self.glz_dictionary).await
-                        {
-                            Ok(img) => Some(img),
-                            Err(e) => {
-                                warn_once!(
-                                    "display:decode_failure:zlib_glz:glz_failed",
-                                    "display: ZLIB_GLZ_RGB GLZ decompression failed: {}",
-                                    e
-                                );
-                                None
+                        Ok(glz_data) => {
+                            match decompress_glz_and_insert(&glz_data, &self.glz_dictionary).await {
+                                Ok(img) => Some(img),
+                                Err(e) => {
+                                    warn_once!(
+                                        "display:decode_failure:zlib_glz:glz_failed",
+                                        "display: ZLIB_GLZ_RGB GLZ decompression failed: {}",
+                                        e
+                                    );
+                                    None
+                                }
                             }
-                        },
+                        }
                         Err(InflateGlzError::DimensionsRefused) => {
                             warn_once!(
                                 "display:decode_failure:zlib_glz:dimensions_refused",
@@ -2994,12 +2995,9 @@ impl DisplayChannel {
                 img_desc.image_id
             };
             if is_glz {
-                // GLZ images are always cached -- they form the shared
-                // dictionary that cross-frame references depend on.
-                // insert() also notifies any waiters blocked on a
-                // cross-frame reference.
-                self.glz_dictionary.insert(img.image_id, img.pixels.clone());
-
+                // Decoding it has put it in the shared dictionary, which
+                // cross-frame references depend on.
+                //
                 // Evict images outside the sliding window. The server
                 // only generates cross-frame references to images
                 // within win_head_dist of the current image_id.

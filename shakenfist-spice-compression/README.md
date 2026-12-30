@@ -70,21 +70,23 @@ but the library's own intermediate buffers rely on its own limits.
 
 ```rust,ignore
 use shakenfist_spice_compression::{
-    decompress_glz, DecompressedImage, GlzDictionary,
+    decompress_glz_and_insert, DecompressedImage, GlzDictionary,
 };
 
 // Shared GLZ dictionary across all display channels.
 let dict = GlzDictionary::new();
 
-// Decompress a GLZ image from wire bytes.
+// Decompress a GLZ image from wire bytes, and insert it into the
+// dictionary for cross-frame references. This also notifies any
+// waiters blocked on this image.
 let image: DecompressedImage =
-    decompress_glz(glz_bytes, &dict).await?;
-
-// Insert into dictionary for cross-frame references.
-// This also notifies any waiters blocked on this image.
-dict.insert(image.image_id, image.pixels.clone());
+    decompress_glz_and_insert(glz_bytes, &dict).await?;
 # Ok::<(), anyhow::Error>(())
 ```
+
+`decompress_glz` does the same without inserting. Do not insert its
+pixels yourself: later images refer to pixels in the order they were
+sent, and it returns the rows of a bottom-up image the other way round.
 
 ## Source
 

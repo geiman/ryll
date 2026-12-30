@@ -40,7 +40,7 @@
 //!
 //! # What a decoder returns, and why they differ
 //!
-//! `decompress_glz`, `decompress_lz` and `decompress_spice_lz4`
+//! `decompress_glz`, `decompress_glz_and_insert`, `decompress_lz` and `decompress_spice_lz4`
 //! return a [`DecompressedImage`]. `quic_decode` returns
 //! `Option<Vec<u8>>`, and the `JpegDecoder` implementations return a
 //! `DecodedJpeg` of pixels and dimensions, leaving the wrapping to
@@ -51,9 +51,9 @@
 //! rather than a common decoder contract. Beyond the pixels and
 //! their dimensions it carries `image_id` and `win_head_dist`, which
 //! are the GLZ dictionary's business: GLZ reads both from the image
-//! header it parses, and a consumer needs them to insert the image
-//! under its own id and to evict the entries that have fallen out of
-//! the sliding window. LZ and LZ4 have no such metadata and return
+//! header it parses, and a consumer needs them to know the image by
+//! its own id and to evict the entries that have fallen out of the
+//! sliding window. LZ and LZ4 have no such metadata and return
 //! `image_id: 0`, which the consumer must not read -- the SPICE
 //! display channel takes the descriptor's id for every non-GLZ
 //! image.
@@ -119,7 +119,7 @@ pub use encode::{
 };
 
 #[cfg(feature = "glz")]
-pub use glz::{decompress_glz, GlzDictionary};
+pub use glz::{decompress_glz, decompress_glz_and_insert, GlzDictionary};
 
 #[cfg(feature = "jpeg")]
 pub use jpeg::{best_for_platform, DecodedJpeg, JpegDecoder, JpegDecoderRsDecoder};
