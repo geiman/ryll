@@ -32,15 +32,6 @@ All four were removed from `deny.toml` and
 `.cargo/audit.toml` in September 2026, after `cargo deny`
 reported them as `advisory-not-detected`.
 
-A fifth entry, `RUSTSEC-2026-0724` (zbus stops reading after an
-unknown header field), was removed in December 2026. Its fix
-was backported to `zbus` 5.19.1 (patched range `^5.19.1`), so
-accesskit did not have to move to `zbus` 6 first. The same
-change moved the tree to `zbus` 5.19.2 and `zvariant` 5.15.2,
-which fix `RUSTSEC-2026-0740` and `RUSTSEC-2026-0741`; those
-two never had ignore entries. `cargo audit` and `cargo deny`
-both passed with all three gone (CI run 52698189868).
-
 In November 2026 eight more ignore entries were removed
 although nothing they covered had been fixed: six items, 1 and
 4-8 below, with item 5 covering three advisory IDs.
@@ -64,6 +55,22 @@ cargo audit reports them as warnings, which do not fail the
 job. The ignores gated nothing, and their presence implied a
 gate that did not exist. The debt itself is still real, so
 those items stay below under *Tracked warnings*.
+
+In December 2026 another ignore was removed because its advisory
+was genuinely fixed: `RUSTSEC-2026-0724` (zbus stops reading
+after an unknown header field). Its fix was backported to
+`zbus` 5.19.1 (patched range `^5.19.1`), so accesskit did not
+have to move to `zbus` 6. An earlier lockfile bump had already
+put the tree on 5.19.1, so the ignore was stale when removed:
+another instance of what the *Fail CI on an ignore that
+suppresses nothing* future-work entry would catch, found by
+hand. The same change moved the tree to `zbus` and `zvariant`
+releases that fix `RUSTSEC-2026-0740` (`zbus`: one peer message
+can use up to 3 GiB of memory, end the bus connection or cause
+a panic) and `RUSTSEC-2026-0741` (`zvariant`: untrusted data
+can use up memory or cause a panic); those two never had
+ignore entries. `cargo audit` and `cargo deny` both passed
+with all three gone (CI run 52698189868).
 
 The remaining items are on the `[advisories].ignore` lists
 with inline rationale so that the scanners pass against
@@ -272,9 +279,11 @@ the ignored list (or, better, gets fixed).
   the AT-SPI accessibility bus on Linux. Unmaintained-status
   advisories, not vulnerabilities.
 - **Action plan:**
-  1. Track accesskit / atspi for a migration to `zbus` 6.
-  2. Re-check on each eframe upgrade (we already take these
-     via renovate).
+  1. Track accesskit / atspi for a migration to `zbus` 6, in
+     odilia-app/atspi#404, then AccessKit/accesskit#881 and
+     AccessKit/accesskit#927.
+  2. Re-check `cargo tree -i zbus` on each eframe or accesskit
+     bump (we already take these via renovate).
 - **Resolved when:** `zbus` 5.x (and with it these
   three crates) no longer appears in `cargo tree`.
 
