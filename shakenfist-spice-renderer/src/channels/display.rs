@@ -39,6 +39,7 @@ use shakenfist_spice_protocol::{
     IMAGE_FLAGS_CACHE_ME, IMAGE_FLAGS_CACHE_REPLACE_ME,
 };
 
+use super::jpeg_alpha::decode_jpeg_alpha;
 use super::stream_compose::{compose, visible_area, Unpainted};
 use super::{ChannelEvent, DisconnectReason, EventSink, MAX_MESSAGE_BODY};
 use crate::surface_mirror::MAX_SURFACE_ID;
@@ -2941,13 +2942,7 @@ impl DisplayChannel {
                 None
             }
             Some(ImageType::JpegAlpha) => {
-                warn_once!(
-                    "display:decode_failure:jpeg_alpha:unsupported",
-                    "display: JpegAlpha requires separate alpha plane (not yet implemented), \
-                     id={}",
-                    img_desc.image_id
-                );
-                None
+                decode_jpeg_alpha(self.jpeg_decoder.as_ref(), img_desc, image_data)
             }
             None => {
                 warn_once!(
@@ -3713,8 +3708,8 @@ mod tests {
     use crate::channels::test_support::{loopback, NullTraffic, TestChannelPeers};
     use shakenfist_spice_protocol::constants::{clip_type, image_compression};
     use shakenfist_spice_protocol::messages::{
-        BitmapPalette, BitmapPayload, Clip, DrawCopyBuilder, ImagePayload, SpiceImage,
-        StreamDataHeader, StreamDataSized,
+        BitmapPalette, BitmapPayload, Clip, DrawCopyBuilder, ImagePayload, JpegAlphaHeader,
+        SpiceImage, StreamDataHeader, StreamDataSized,
     };
 
     // -------------------------------------------------------------------------
@@ -6629,6 +6624,136 @@ mod tests {
         let events = drain_image_events(&mut peers);
         assert_eq!(events.len(), 1, "the cache hit is drawn");
         assert_eq!(events[0].4, expected);
+    }
+
+    /// An 8x32 JPEG_ALPHA image, red over blue, whose alpha is 40 over the
+    /// red and 200 over the blue. It is not square, so that its width and
+    /// height cannot be taken for each other. `jpeg_width` is 8 but for a
+    /// JPEG that does not fit.
+    fn jpeg_alpha_image(id: u64, top_down: bool, jpeg_width: u32) -> SpiceImage {
+        let rgb = image::RgbImage::from_fn(jpeg_width, 32, |_, y| {
+            image::Rgb(if y < 16 { [255, 0, 0] } else { [0, 0, 255] })
+        });
+        let mut jpeg = Vec::new();
+        rgb.write_to(
+            &mut std::io::Cursor::new(&mut jpeg),
+            image::ImageFormat::Jpeg,
+        )
+        .expect("failed to encode test JPEG");
+
+        let mut lz = b"  ZL".to_vec();
+        // Version, type XXXA, width, height, stride, top_down.
+        for value in [0x0001_0001, 10, 8, 32, 32, u32::from(top_down)] {
+            lz.extend_from_slice(&value.to_be_bytes());
+        }
+        let halves = if top_down { [40, 200] } else { [200, 40] };
+        for alpha in halves {
+            // One literal, then a run of 127 = 7 + 118 + 2.
+            lz.extend_from_slice(&[0, alpha, 0xE0, 118, 0]);
+        }
+
+        let mut data = Vec::new();
+        JpegAlphaHeader {
+            flags: u8::from(top_down),
+            jpeg_size: jpeg.len() as u32,
+            data_size: (jpeg.len() + lz.len()) as u32,
+        }
+        .write(&mut data);
+        data.extend_from_slice(&jpeg);
+        data.extend_from_slice(&lz);
+        SpiceImage {
+            descriptor: image_descriptor(id, ImageType::JpegAlpha, IMAGE_FLAGS_CACHE_ME, 8, 32),
+            payload: ImagePayload::Other(data),
+        }
+    }
+
+    /// Check that `rgba` is [`jpeg_alpha_image`]'s with these alphas. Its
+    /// colours have been through a JPEG, so they are only near.
+    fn assert_red_over_blue(rgba: &[u8], alphas: [u8; 2]) {
+        assert_eq!(rgba.len(), 8 * 32 * 4);
+        for (i, px) in rgba.as_chunks::<4>().0.iter().enumerate() {
+            let below = i / (8 * 16);
+            let (strong, weak) = if below == 0 { (0, 2) } else { (2, 0) };
+            assert!(px[strong] > 200 && px[weak] < 60, "pixel {i}: {px:?}");
+            assert_eq!(px[3], alphas[below], "pixel {i}");
+        }
+    }
+
+    #[tokio::test]
+    async fn jpeg_alpha_image_is_drawn_the_right_way_up_with_its_alpha() {
+        for top_down in [true, false] {
+            let (mut channel, mut peers) = test_display_channel().await;
+            let image = jpeg_alpha_image(0x1234, top_down, 8);
+            let cached = from_cache_image(ImageType::FromCache, 0x1234, 8, 32);
+            // A blend that cannot be seen still puts it in the cache.
+            channel
+                .handle_message(
+                    display_server::DRAW_ALPHA_BLEND,
+                    &alpha_blend((0, 0), 0, &image),
+                )
+                .await
+                .expect("draw_alpha_blend must not error");
+            assert!(peers.events.try_recv().is_err(), "nothing is drawn");
+
+            // The screen has no alpha; another surface keeps it, as does
+            // the cache.
+            for (surface_id, image, alphas) in [
+                (3, &cached, [40, 200]),
+                (0, &image, [255, 255]),
+                (3, &image, [40, 200]),
+            ] {
+                channel
+                    .handle_message(display_server::DRAW_COPY, &draw_copy_to(surface_id, image))
+                    .await
+                    .expect("draw_copy must not error");
+                let events = drain_image_events(&mut peers);
+                assert_eq!(events.len(), 1);
+                assert_eq!((events[0].2, events[0].3), (8, 32));
+                assert_red_over_blue(&events[0].4, alphas);
+            }
+
+            channel
+                .handle_message(
+                    display_server::DRAW_ALPHA_BLEND,
+                    &alpha_blend((0, 0), 255, &image),
+                )
+                .await
+                .expect("draw_alpha_blend must not error");
+            let Ok(ChannelEvent::ImageReadyAlpha { pixels, .. }) = peers.events.try_recv() else {
+                panic!("the blend is drawn");
+            };
+            assert_red_over_blue(&pixels, [40, 200]);
+        }
+    }
+
+    #[tokio::test]
+    async fn jpeg_alpha_image_that_does_not_decode_warns_and_is_skipped() {
+        let (mut channel, mut peers) = test_display_channel().await;
+        let spoilt = |spoil: fn(&mut Vec<u8>)| {
+            let mut image = jpeg_alpha_image(1, true, 8);
+            let ImagePayload::Other(data) = &mut image.payload else {
+                unreachable!()
+            };
+            spoil(data);
+            image
+        };
+        let cases = [
+            // Bytes 1 to 4 are jpeg_size, and the JPEG starts at byte 9.
+            ("bad_sizes", spoilt(|data| data[4] = 0xFF)),
+            ("alpha_failed", spoilt(|data| data[0] = 0)),
+            ("jpeg_failed", spoilt(|data| data[9] = 0)),
+            ("size_mismatch", jpeg_alpha_image(1, true, 24)),
+        ];
+        for (n, (failure, image)) in cases.iter().enumerate() {
+            channel
+                .handle_message(display_server::DRAW_COPY, &draw_copy_to(0, image))
+                .await
+                .expect("an undecodable image is not an error");
+            assert!(drain_image_events(&mut peers).is_empty(), "{failure}");
+            assert_eq!(channel.decode_failed_count, n as u64 + 1, "{failure}");
+            let key = format!("display:decode_failure:jpeg_alpha:{failure}");
+            assert!(logging::warn_once_keys().contains(&key.as_str()), "{key}");
+        }
     }
 
     #[tokio::test]
