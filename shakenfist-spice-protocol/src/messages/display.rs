@@ -481,11 +481,11 @@ impl SpiceTransparent {
 
 /// DRAW_ALPHA_BLEND body (SpiceAlphaBlend in draw.h).
 ///
-/// Wire layout: alpha_flags (u16) + alpha (u8) + src_bitmap (u32)
-/// + src_area (4*u32). Total 23 bytes.
+/// Wire layout: alpha_flags (u8), alpha (u8), src_bitmap (u32) and
+/// src_area (4*u32). Total 22 bytes.
 #[derive(Debug, Clone)]
 pub struct SpiceAlphaBlend {
-    pub alpha_flags: u16,
+    pub alpha_flags: u8,
     pub alpha: u8,
     pub src_bitmap: u32,
     pub src_top: u32,
@@ -496,7 +496,7 @@ pub struct SpiceAlphaBlend {
 
 impl SpiceAlphaBlend {
     /// The size on the wire, in bytes.
-    pub const SIZE: usize = 23;
+    pub const SIZE: usize = 22;
 
     pub fn read(data: &[u8]) -> io::Result<Self> {
         if data.len() < Self::SIZE {
@@ -507,7 +507,7 @@ impl SpiceAlphaBlend {
         }
 
         let mut cursor = Cursor::new(data);
-        let alpha_flags = cursor.read_u16::<LittleEndian>()?;
+        let alpha_flags = cursor.read_u8()?;
         let alpha = cursor.read_u8()?;
         let src_bitmap = cursor.read_u32::<LittleEndian>()?;
         let src_top = cursor.read_u32::<LittleEndian>()?;
@@ -3117,22 +3117,22 @@ mod tests {
     #[test]
     fn test_spice_alpha_blend_valid() {
         let mut data = Vec::new();
-        // alpha_flags = 0x0001 (u16, offset 0..2)
-        data.extend_from_slice(&0x0001u16.to_le_bytes());
-        // alpha = 128 (u8, offset 2)
+        // alpha_flags = 0x01 (flags8, offset 0)
+        data.push(0x01);
+        // alpha = 128 (u8, offset 1)
         data.push(128u8);
-        // src_bitmap = 0x300 (u32, offset 3..7)
+        // src_bitmap = 0x300 (u32, offset 2..6)
         data.extend_from_slice(&0x300u32.to_le_bytes());
-        // src_area: top=5, left=6, bottom=7, right=8 (offsets 7..23)
+        // src_area: top=5, left=6, bottom=7, right=8 (offsets 6..22)
         data.extend_from_slice(&5u32.to_le_bytes());
         data.extend_from_slice(&6u32.to_le_bytes());
         data.extend_from_slice(&7u32.to_le_bytes());
         data.extend_from_slice(&8u32.to_le_bytes());
 
-        assert_eq!(data.len(), 23);
+        assert_eq!(data.len(), 22);
 
         let ab = SpiceAlphaBlend::read(&data).expect("SpiceAlphaBlend valid read failed");
-        assert_eq!(ab.alpha_flags, 0x0001);
+        assert_eq!(ab.alpha_flags, 0x01);
         assert_eq!(ab.alpha, 128);
         assert_eq!(ab.src_bitmap, 0x300);
         assert_eq!(ab.src_top, 5);
@@ -3143,7 +3143,7 @@ mod tests {
 
     #[test]
     fn test_spice_alpha_blend_too_short() {
-        let data = vec![0u8; 22]; // one byte short of the 23-byte minimum
+        let data = vec![0u8; 21]; // one byte short of the 22-byte minimum
         let result = SpiceAlphaBlend::read(&data);
         assert!(
             result.is_err(),

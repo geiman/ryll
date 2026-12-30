@@ -747,7 +747,7 @@ enum AlphaBlendOutcome {
     Paint {
         base: DrawBase,
         alpha: u8,
-        alpha_flags: u16,
+        alpha_flags: u8,
         src_bitmap_offset: usize,
         src_top: u32,
         src_left: u32,
@@ -4211,9 +4211,9 @@ mod tests {
     // -------------------------------------------------------------------------
 
     /// Build a DRAW_ALPHA_BLEND payload: DrawBase (21 bytes) +
-    /// SpiceAlphaBlend (23 bytes: alpha_flags u16 + alpha u8 +
+    /// SpiceAlphaBlend (22 bytes: alpha_flags u8 + alpha u8 +
     /// src_bitmap u32 + src_area 4×u32).
-    fn build_draw_alpha_blend_payload(alpha: u8, alpha_flags: u16) -> Vec<u8> {
+    fn build_draw_alpha_blend_payload(alpha: u8, alpha_flags: u8) -> Vec<u8> {
         let mut v = Vec::new();
         // DrawBase
         v.extend_from_slice(&0u32.to_le_bytes()); // surface_id
@@ -4224,7 +4224,7 @@ mod tests {
         v.push(0); // clip_type = NONE
 
         // SpiceAlphaBlend
-        v.extend_from_slice(&alpha_flags.to_le_bytes());
+        v.push(alpha_flags);
         v.push(alpha);
         v.extend_from_slice(&0x200u32.to_le_bytes()); // src_bitmap
         v.extend_from_slice(&1u32.to_le_bytes()); // src_top
