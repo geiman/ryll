@@ -64,6 +64,7 @@ jobs:
   # to code_changed=true so everything runs.
   check_paths:
     name: "Check paths"
+    # audit-ok: fork-guards -- reads the changed-file list from the API; no checkout on pull_request
     runs-on: [self-hosted, static]
     timeout-minutes: 10
     # contents for the merge_group checkout, pull-requests for the
@@ -350,6 +351,7 @@ jobs:
   # debian-13.
   gitleaks:
     name: gitleaks
+    # audit-ok: fork-guards -- reads the fork content as data and runs none of it
     runs-on: [self-hosted, vm, debian-13, s]
     timeout-minutes: 15
     if: github.event_name != 'merge_group'
@@ -1121,6 +1123,7 @@ jobs:
 
   can_see_status:
     name: "Can see status"
+    # audit-ok: fork-guards -- runs `true` and checks out no tree
     runs-on: [self-hosted, static]
     # Runs "true", so five minutes is generous even on a busy runner.
     timeout-minutes: 5
@@ -1147,6 +1150,7 @@ jobs:
     if: always() && github.event_name != 'merge_group'
     permissions:
       actions: read
+    # audit-ok: fork-guards -- a jq expression over the needs context; checks out no tree
     runs-on: [self-hosted, static]
     # A jq expression over the needs context.
     timeout-minutes: 5

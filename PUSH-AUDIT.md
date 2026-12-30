@@ -816,9 +816,9 @@ canonical copy lives in shakenfist/development at
 
 !!! note "In this project"
 
-    ryll has not adopted a reading guide: there is no
-    `docs/reading-guide.md`, so this block is informational until
-    one exists.
+    ryll's reading guide is `docs/reading-guide.md`, so this block
+    applies: a diff that adds, moves, splits or renames a file the guide
+    names updates the guide in the same branch.
 
 <!-- shared-block: plan-phase-references v1 -->
 Plan phase references (shared block; do not edit -- the canonical
