@@ -1,10 +1,6 @@
 {
   "version": 1,
   "files": {
-    ".cargo/audit.toml": {
-      "sha": "c42565efb64d7a41a543e885fa13e29d60b80907",
-      "date": "2026-12-29"
-    },
     ".devcontainer/Dockerfile": {
       "sha": "6c9fd633d49a305acf0f3d108692db3484b46e2e",
       "date": "2026-11-08"
@@ -112,10 +108,6 @@
     "clippy.toml": {
       "sha": "aae995e6645b33813fb2570d0e0819a5be05c9e3",
       "date": "2026-11-23"
-    },
-    "deny.toml": {
-      "sha": "fec1e00618a42b0b36dfaa71b510441729ecc07a",
-      "date": "2026-12-29"
     },
     "docs/channel-diagnostics-audit.md": {
       "sha": "75e78054a639c07f2a1a79069817295b809fef37",

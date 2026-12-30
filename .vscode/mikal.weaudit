@@ -1568,10 +1568,6 @@
       "author": "mikal"
     },
     {
-      "path": "deny.toml",
-      "author": "mikal"
-    },
-    {
       "path": "docs/development.md",
       "author": "mikal"
     },
@@ -1589,14 +1585,6 @@
     },
     {
       "path": "ryll/src/web/signalling.rs",
-      "author": "mikal"
-    },
-    {
-      "path": ".cargo/audit.toml",
-      "author": "mikal"
-    },
-    {
-      "path": ".cargo",
       "author": "mikal"
     },
     {
