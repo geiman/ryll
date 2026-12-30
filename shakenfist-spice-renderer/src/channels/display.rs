@@ -735,35 +735,28 @@ fn decode_draw_transparent(payload: &[u8]) -> std::io::Result<TransparentOutcome
     })
 }
 
-/// Outcome of decoding a DRAW_ALPHA_BLEND payload.
+/// A decoded DRAW_ALPHA_BLEND payload.
 ///
-/// `alpha == 0` is short-circuited here (matches canvas_base.c
-/// which early-returns without touching the destination); the
-/// handler simply returns without decoding the image. `alpha_flags`
-/// is carried through so the handler can warn_once on non-zero
-/// values even though we paint anyway.
+/// An `alpha` of 0 paints nothing, but is carried through like any
+/// other, since its image may have to be decoded all the same: see
+/// [`is_kept_for_later`]. `alpha_flags` is carried through so the
+/// handler can warn_once on non-zero values even though we paint anyway.
 #[derive(Debug, Clone)]
-enum AlphaBlendOutcome {
-    Paint {
-        base: DrawBase,
-        alpha: u8,
-        alpha_flags: u8,
-        src_bitmap_offset: usize,
-        src_top: u32,
-        src_left: u32,
-        src_bottom: u32,
-        src_right: u32,
-    },
-    SkipZeroAlpha,
+struct AlphaBlend {
+    base: DrawBase,
+    alpha: u8,
+    alpha_flags: u8,
+    src_bitmap_offset: usize,
+    src_top: u32,
+    src_left: u32,
+    src_bottom: u32,
+    src_right: u32,
 }
 
-fn decode_draw_alpha_blend(payload: &[u8]) -> std::io::Result<AlphaBlendOutcome> {
+fn decode_draw_alpha_blend(payload: &[u8]) -> std::io::Result<AlphaBlend> {
     let (base, body) = read_draw_base(payload)?;
     let ab = SpiceAlphaBlend::read(body)?;
-    if ab.alpha == 0 {
-        return Ok(AlphaBlendOutcome::SkipZeroAlpha);
-    }
-    Ok(AlphaBlendOutcome::Paint {
+    Ok(AlphaBlend {
         base,
         alpha: ab.alpha,
         alpha_flags: ab.alpha_flags,
@@ -773,6 +766,21 @@ fn decode_draw_alpha_blend(payload: &[u8]) -> std::io::Result<AlphaBlendOutcome>
         src_bottom: ab.src_bottom,
         src_right: ab.src_right,
     })
+}
+
+/// Whether the server may name this image again, from the image cache or
+/// in a GLZ reference. Then it has to be decoded even for a draw that
+/// paints nothing, as spice-common's `canvas_touch_image` does.
+///
+/// spice-common has one more reason: an image whose palette is to be
+/// cached. There are none here, as ryll has no palette cache and decodes
+/// no image format that has a palette.
+fn is_kept_for_later(img_desc: &ImageDescriptor) -> bool {
+    (img_desc.flags & (IMAGE_FLAGS_CACHE_ME | IMAGE_FLAGS_CACHE_REPLACE_ME)) != 0
+        || matches!(
+            ImageType::from_u8(img_desc.image_type),
+            Some(ImageType::GlzRgb | ImageType::ZlibGlzRgb)
+        )
 }
 
 /// Warn, once per draw op, that its source image pointer is null.
@@ -2460,6 +2468,10 @@ impl DisplayChannel {
         }
 
         let img_desc = ImageDescriptor::decode(&payload[image_start..])?;
+        let paints_nothing = matches!(composite, CompositeMode::AlphaBlend { alpha: 0 });
+        if paints_nothing && !is_kept_for_later(&img_desc) {
+            return Ok(());
+        }
         let image_data = &payload[image_start + ImageDescriptor::SIZE..];
         // The source rect as spice.proto's signed Rect, with the same
         // bits.
@@ -3025,6 +3037,12 @@ impl DisplayChannel {
                 let _ = self.image_cache.insert(image_id, img.pixels.clone());
             }
 
+            // Such a blend paints nothing, and was only decoded for the
+            // cache or the GLZ dictionary, which have the image by now.
+            if matches!(composite, CompositeMode::AlphaBlend { alpha: 0 }) {
+                return Ok(());
+            }
+
             let mut out_width = img.width;
             let mut out_height = img.height;
             let mut out_pixels = img.pixels;
@@ -3380,39 +3398,35 @@ impl DisplayChannel {
 
     async fn handle_draw_alpha_blend(&mut self, payload: &[u8]) -> Result<()> {
         log_draw_base_if_verbose(self.log_config, payload, "draw_alpha_blend");
-        match decode_draw_alpha_blend(payload)? {
-            AlphaBlendOutcome::SkipZeroAlpha => Ok(()),
-            AlphaBlendOutcome::Paint {
-                base,
-                alpha,
-                alpha_flags,
-                src_bitmap_offset,
-                src_top,
-                src_left,
-                src_bottom,
-                src_right,
-            } => {
-                if alpha_flags != 0 {
-                    warn_once!(
-                        "display:draw_alpha_blend:alpha_flags",
-                        "display: draw_alpha_blend: non-zero alpha_flags {:#x} ignored, painting with straight alpha",
-                        alpha_flags
-                    );
-                }
-                self.decode_image_at_offset_and_emit(
-                    payload,
-                    "draw_alpha_blend",
-                    &base,
-                    src_bitmap_offset,
-                    src_top,
-                    src_left,
-                    src_bottom,
-                    src_right,
-                    CompositeMode::AlphaBlend { alpha },
-                )
-                .await
-            }
+        let AlphaBlend {
+            base,
+            alpha,
+            alpha_flags,
+            src_bitmap_offset,
+            src_top,
+            src_left,
+            src_bottom,
+            src_right,
+        } = decode_draw_alpha_blend(payload)?;
+        if alpha_flags != 0 && alpha != 0 {
+            warn_once!(
+                "display:draw_alpha_blend:alpha_flags",
+                "display: draw_alpha_blend: non-zero alpha_flags {:#x} ignored, painting with straight alpha",
+                alpha_flags
+            );
         }
+        self.decode_image_at_offset_and_emit(
+            payload,
+            "draw_alpha_blend",
+            &base,
+            src_bitmap_offset,
+            src_top,
+            src_left,
+            src_bottom,
+            src_right,
+            CompositeMode::AlphaBlend { alpha },
+        )
+        .await
     }
 
     /// Record a decode result and update the snapshot.
@@ -4238,46 +4252,29 @@ mod tests {
     #[test]
     fn decode_draw_alpha_blend_happy_path() {
         let payload = build_draw_alpha_blend_payload(128, 0);
-        match decode_draw_alpha_blend(&payload).expect("decode failed") {
-            AlphaBlendOutcome::Paint {
-                base,
-                alpha,
-                alpha_flags,
-                src_bitmap_offset,
-                ..
-            } => {
-                assert_eq!(alpha, 128);
-                assert_eq!(alpha_flags, 0);
-                assert_eq!(base.surface_id, 0);
-                assert_eq!(src_bitmap_offset, 0x200);
-            }
-            other => panic!("expected Paint, got {:?}", other),
-        }
-    }
-
-    #[test]
-    fn decode_draw_alpha_blend_zero_alpha_skips() {
-        let payload = build_draw_alpha_blend_payload(0, 0);
-        match decode_draw_alpha_blend(&payload).expect("decode failed") {
-            AlphaBlendOutcome::SkipZeroAlpha => {}
-            other => panic!("expected SkipZeroAlpha, got {:?}", other),
-        }
+        let AlphaBlend {
+            base,
+            alpha,
+            alpha_flags,
+            src_bitmap_offset,
+            ..
+        } = decode_draw_alpha_blend(&payload).expect("decode failed");
+        assert_eq!(alpha, 128);
+        assert_eq!(alpha_flags, 0);
+        assert_eq!(base.surface_id, 0);
+        assert_eq!(src_bitmap_offset, 0x200);
     }
 
     #[test]
     fn decode_draw_alpha_blend_carries_alpha_flags() {
-        // alpha_flags != 0 is surfaced through Paint so the handler
+        // alpha_flags != 0 is surfaced so that the handler
         // can warn_once and still paint. The decoder does not skip.
         let payload = build_draw_alpha_blend_payload(128, 0x02);
-        match decode_draw_alpha_blend(&payload).expect("decode failed") {
-            AlphaBlendOutcome::Paint {
-                alpha, alpha_flags, ..
-            } => {
-                assert_eq!(alpha, 128);
-                assert_eq!(alpha_flags, 0x02);
-            }
-            other => panic!("expected Paint, got {:?}", other),
-        }
+        let AlphaBlend {
+            alpha, alpha_flags, ..
+        } = decode_draw_alpha_blend(&payload).expect("decode failed");
+        assert_eq!(alpha, 128);
+        assert_eq!(alpha_flags, 0x02);
     }
 
     // -------------------------------------------------------------------------
@@ -6159,6 +6156,143 @@ mod tests {
         let events = drain_image_events(&mut peers);
         assert_eq!(events.len(), 1, "the cache hit is drawn");
         assert_eq!(events[0].4, expected);
+    }
+
+    /// A DRAW_ALPHA_BLEND of all of `image`, with its top left at (left, top).
+    fn alpha_blend((left, top): (u32, u32), alpha: u8, image: &SpiceImage) -> Vec<u8> {
+        let (width, height) = (image.descriptor.width, image.descriptor.height);
+        let mut payload = Vec::new();
+        DrawBase {
+            surface_id: 0,
+            bbox: rect((top, left, top + height, left + width)),
+            clip: Clip::none(),
+        }
+        .write(&mut payload);
+        payload.extend_from_slice(&[0, alpha]); // alpha_flags, alpha
+        let image_at = payload.len() + 4 + Rect::SIZE;
+        payload.extend_from_slice(&(image_at as u32).to_le_bytes());
+        rect((0, 0, height, width)).write(&mut payload);
+        image.write(&mut payload);
+        payload
+    }
+
+    #[tokio::test]
+    async fn a_visible_blend_is_drawn_with_its_alpha() {
+        let (mut channel, mut peers) = test_display_channel().await;
+        let image = pixmap_image(0x1234, 0, 2, 1, 8, &[10, 20, 30, 0, 40, 50, 60, 0]);
+        channel
+            .handle_message(
+                display_server::DRAW_ALPHA_BLEND,
+                &alpha_blend((5, 7), 128, &image),
+            )
+            .await
+            .expect("draw_alpha_blend must not error");
+
+        let mut drawn = Vec::new();
+        while let Ok(event) = peers.events.try_recv() {
+            match event {
+                ChannelEvent::ImageReadyAlpha {
+                    surface_id,
+                    left,
+                    top,
+                    width,
+                    height,
+                    pixels,
+                    alpha,
+                    ..
+                } => drawn.push((surface_id, (left, top, width, height), alpha, pixels)),
+                ChannelEvent::ImageReady { .. } => panic!("drawn without blending"),
+                _ => {}
+            }
+        }
+        let pixels = vec![30, 20, 10, 255, 60, 50, 40, 255];
+        assert_eq!(drawn, [(0, (5, 7, 2, 1), 128, pixels)]);
+    }
+
+    /// Whether anything was sent to be drawn, blended or not.
+    fn anything_drawn(peers: &mut TestChannelPeers) -> bool {
+        let mut drawn = false;
+        while let Ok(event) = peers.events.try_recv() {
+            drawn |= matches!(
+                event,
+                ChannelEvent::ImageReady { .. } | ChannelEvent::ImageReadyAlpha { .. }
+            );
+        }
+        drawn
+    }
+
+    /// Blend `first` with an alpha of 0, which must draw nothing, then
+    /// draw `second` and return its pixels.
+    async fn draw_after_invisible_blend(first: &SpiceImage, second: &SpiceImage) -> Vec<u8> {
+        let (mut channel, mut peers) = test_display_channel().await;
+        channel
+            .handle_message(
+                display_server::DRAW_ALPHA_BLEND,
+                &alpha_blend((0, 0), 0, first),
+            )
+            .await
+            .expect("draw_alpha_blend must not error");
+        assert!(!anything_drawn(&mut peers));
+
+        let (width, height) = (second.descriptor.width, second.descriptor.height);
+        channel
+            .handle_message(
+                display_server::DRAW_COPY,
+                &draw_copy_payload((0, 0, height, width), &[], second),
+            )
+            .await
+            .expect("draw_copy must not error");
+        let mut events = drain_image_events(&mut peers);
+        assert_eq!(events.len(), 1);
+        events.remove(0).4
+    }
+
+    #[tokio::test]
+    async fn an_invisible_blend_still_caches_its_image() {
+        let image = pixmap_image(0x1234, IMAGE_FLAGS_CACHE_ME, 1, 1, 4, &[10, 20, 30, 0]);
+        let cached = from_cache_image(ImageType::FromCache, 0x1234, 1, 1);
+        let drawn = draw_after_invisible_blend(&image, &cached).await;
+        assert_eq!(drawn, [30, 20, 10, 255]);
+    }
+
+    #[tokio::test]
+    async fn an_invisible_blend_still_feeds_the_glz_dictionary() {
+        let glz_image = |header_id: u64, body: &[u8]| {
+            let mut stream = b"  ZL".to_vec();
+            stream.extend_from_slice(&[0, 1, 0, 1, 0x18]); // GLZ 1.1, top-down RGB32
+            for value in [2u32, 1, 8] {
+                stream.extend_from_slice(&value.to_be_bytes());
+            }
+            stream.extend_from_slice(&header_id.to_be_bytes());
+            stream.extend_from_slice(&1u32.to_be_bytes()); // window head dist
+            stream.extend_from_slice(body);
+            let mut data = (stream.len() as u32).to_le_bytes().to_vec();
+            data.extend_from_slice(&stream);
+            SpiceImage {
+                descriptor: image_descriptor(100 + header_id, ImageType::GlzRgb, 0, 2, 1),
+                payload: ImagePayload::Other(data),
+            }
+        };
+        // Two literal pixels, then two pixels from the image before.
+        let first = glz_image(1, &[1, 10, 20, 30, 40, 50, 60]);
+        let second = glz_image(2, &[0x40, 0, 1]);
+        let drawn = draw_after_invisible_blend(&first, &second).await;
+        assert_eq!(drawn, [30, 20, 10, 255, 60, 50, 40, 255]);
+    }
+
+    #[tokio::test]
+    async fn an_invisible_blend_of_an_image_not_kept_is_not_decoded() {
+        let (mut channel, mut peers) = test_display_channel().await;
+        let image = pixmap_image(0x1234, 0, 1, 1, 4, &[10, 20, 30, 0]);
+        channel
+            .handle_message(
+                display_server::DRAW_ALPHA_BLEND,
+                &alpha_blend((0, 0), 0, &image),
+            )
+            .await
+            .expect("draw_alpha_blend must not error");
+        assert!(!anything_drawn(&mut peers));
+        assert_eq!(channel.decode_total_count, 0);
     }
 
     #[tokio::test]
