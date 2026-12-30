@@ -68,8 +68,8 @@ made the ignore stale: another instance of what the *Fail CI on
 an ignore that suppresses nothing* future-work entry would
 catch, found by hand.
 
-Two more advisories were fixed by the same lockfile bump, which
-moved the tree to `zbus` 5.19.2 and `zvariant` 5.15.2:
+Two more advisories were fixed by a later bump, which moved the
+tree from `zbus` 5.19.1 to 5.19.2 and `zvariant` to 5.15.2:
 `RUSTSEC-2026-0740` (`zbus`: one peer message can use up to
 3 GiB of memory, end the bus connection or cause a panic) and
 `RUSTSEC-2026-0741` (`zvariant`: untrusted data can use up
@@ -280,16 +280,25 @@ the ignored list (or, better, gets fixed).
   eframe's Linux accessibility stack (`egui-winit` ->
   `accesskit_winit` -> `accesskit_unix` -> `atspi` /
   `zbus` 5.x), so there is nothing to change on our side
-  until accesskit moves to `zbus` 6. Upstream backports
-  security fixes to the 5.x line (0724 in 5.19.1, 0740 and
-  0741 in 5.19.2), so this is an unmaintained-status
-  problem, not a security deadline. Building eframe without
+  until accesskit moves to `zbus` 6. Upstream has so far
+  backported security fixes to the 5.x line (0724 in 5.19.1,
+  0740 and 0741 in 5.19.2), so the migration has not yet
+  become a security deadline, but 5.x is unmaintained and
+  the next advisory may be 6.x-only, as 0724 initially was.
+  Building eframe without
   its `accesskit` feature would clear these crates from the
   tree but costs screen-reader support on all three
   platforms, so it is rejected.
 - **Attack surface:** D-Bus message (de)serialisation for
-  the AT-SPI accessibility bus on Linux. Unmaintained-status
-  advisories, not vulnerabilities.
+  the AT-SPI accessibility bus on Linux. The 0370-0372
+  advisories are unmaintained-status notices, but real
+  vulnerabilities do arrive on this path (0724, 0740, 0741).
+  From reading `accesskit_unix`: it is the only zbus consumer
+  in the tree, it opens its own session-bus and AT-SPI-bus
+  connections on its own thread, and it ships in the
+  default-on `gui` feature (eframe enables accesskit by
+  default). The reachable attacker is a peer able to send on
+  those buses; a SPICE server or guest is not.
 - **Action plan:**
   1. Track accesskit / atspi for a migration to `zbus` 6, in
      odilia-app/atspi#404, then AccessKit/accesskit#881 and
@@ -461,10 +470,10 @@ This plan is complete when:
   cleared and we understand how noisy our baseline is.
 - Fail CI on an ignore that suppresses nothing. A stale
   entry survives until someone notices by hand -- which is
-  how the September 2026 sweep found its four and the
+  how the September 2026 sweep found its four, the
   November 2026 one its eight, and the December 2026 zbus bump
-  its one. cargo-deny already names them
-  as `advisory-not-detected`; for `.cargo/audit.toml`, a run
+  its one. cargo-deny already names them as
+  `advisory-not-detected`; for `.cargo/audit.toml`, a run
   with the list emptied shows which IDs still fail. The
   lists deliberately differ (see *Situation*), so a set
   difference between them is not the right check. A
