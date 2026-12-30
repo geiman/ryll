@@ -33,14 +33,6 @@
       "sha": "55c965c127be1f6fb342d431401c90f799ae0ddc",
       "date": "2026-12-09"
     },
-    ".github/workflows/ci.yml": {
-      "sha": "a5a71565c6b6d2fca911b9eef003b9f34d129d4c",
-      "date": "2026-12-29"
-    },
-    ".github/workflows/codeql-analysis.yml": {
-      "sha": "d47d989db0b635f5c811da4f06f0607bcfdaf526",
-      "date": "2026-12-18"
-    },
     ".github/workflows/export-repo-config.yml": {
       "sha": "b9b3936053b8685ef0ae47f656b2f35aa62ba637",
       "date": "2026-10-05"
@@ -77,10 +69,6 @@
       "sha": "d0a064b6d111dce34ae10bcaf637e2a855084d01",
       "date": "2026-12-09"
     },
-    ".github/workflows/release.yml": {
-      "sha": "768911b1056aefac8c885f61ac57dde14bd9b7d3",
-      "date": "2026-12-09"
-    },
     ".github/workflows/supply-chain.yml": {
       "sha": "938ce783e9fb88fa78c9f7f77d60258dbac0002e",
       "date": "2026-12-09"
@@ -97,14 +85,6 @@
       "sha": "518771c89b188ed4d21b20f6381b88fdbbc5fa3a",
       "date": "2026-12-29"
     },
-    "AGENTS.md": {
-      "sha": "2d4480cf50dc43af0449157b27e995e38ad2e5b0",
-      "date": "2026-12-29"
-    },
-    "ARCHITECTURE.md": {
-      "sha": "397227109d65592816c4ae3a61bcb8e328ccfb4e",
-      "date": "2026-12-22"
-    },
     "Cargo.toml": {
       "sha": "4669b137c77fd6dc1770617898185852645f6d80",
       "date": "2026-12-22"
@@ -116,18 +96,6 @@
     "Makefile": {
       "sha": "2aaa93bcd03b2bdfff7b80f405667ab70067fce6",
       "date": "2026-12-22"
-    },
-    "PLAN-TEMPLATE.md": {
-      "sha": "c0fc58b147072382bc18fe444c9a7b0ca5e56265",
-      "date": "2026-12-11"
-    },
-    "PUSH-AUDIT.md": {
-      "sha": "70690913cf990d3a8152d483d897d4766fa64ac6",
-      "date": "2026-12-29"
-    },
-    "README.md": {
-      "sha": "f934640d564836b06f3b459769e1f571be011179",
-      "date": "2026-12-18"
     },
     "REVIEW-STATE-TEMPLATE.md": {
       "sha": "6a462431712cca819d2b86ac012a8b3d9d10ae1a",
@@ -152,10 +120,6 @@
     "docs/channel-diagnostics-audit.md": {
       "sha": "75e78054a639c07f2a1a79069817295b809fef37",
       "date": "2026-12-21"
-    },
-    "docs/ci.md": {
-      "sha": "0d92fe9767c5ff439644953da9128d61baa160bc",
-      "date": "2026-12-29"
     },
     "docs/configuration.md": {
       "sha": "a0830c7cc03c3825271600c48f395353f60f245b",
@@ -192,10 +156,6 @@
     "docs/features.md": {
       "sha": "57dea571b4431fad90d637e09928bf46389cdcd7",
       "date": "2026-12-18"
-    },
-    "docs/index.md": {
-      "sha": "9bdff52ca680138f7d69702a18567bda29b4a911",
-      "date": "2026-12-09"
     },
     "docs/installation.md": {
       "sha": "7ffe87a5ee1d274c1e3dfe535dcdacbfcf2b0d37",
@@ -1205,10 +1165,6 @@
       "sha": "34cbd52c76a0f021a4ecb65069e0dc20d5475c1c",
       "date": "2026-12-11"
     },
-    "tools/check-fork-guards.py": {
-      "sha": "1af381254dffa1628b2f0f040212e5d3b74ad81e",
-      "date": "2026-12-11"
-    },
     "tools/check-lockfile-versions.py": {
       "sha": "2403fa1e66234a8a17fde87729aca5de3cdd26c1",
       "date": "2026-12-22"
@@ -1232,10 +1188,6 @@
     "tools/ci-prune-reviews.sh": {
       "sha": "3c00a9489c0b571bfdd0d1f1170344cfc33b44ff",
       "date": "2026-11-03"
-    },
-    "tools/comment-block-exclude": {
-      "sha": "6f3740c0e23f66ee349cc236b08352fe7d086f68",
-      "date": "2026-12-22"
     },
     "tools/docker-pull-retry.sh": {
       "sha": "e37f3ab7b6bdb1a79fe4373b9817e56fe9a99776",
