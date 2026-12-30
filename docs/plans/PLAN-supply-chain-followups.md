@@ -62,17 +62,21 @@ after an unknown header field). The advisory was assigned on 27
 December 2026 with only `zbus` 6.9.0 patched, which is what the
 ignore's rationale recorded. On 28 December the advisory-db
 added `5.19.1` to its patched versions (advisory-db commit
-9cf119a0), so accesskit did not have to move to `zbus` 6. An earlier lockfile bump had already
-put the tree on 5.19.1, so the ignore was stale when removed:
-another instance of what the *Fail CI on an ignore that
-suppresses nothing* future-work entry would catch, found by
-hand. The same change moved the tree to `zbus` and `zvariant`
-releases that fix `RUSTSEC-2026-0740` (`zbus`: one peer message
-can use up to 3 GiB of memory, end the bus connection or cause
-a panic) and `RUSTSEC-2026-0741` (`zvariant`: untrusted data
-can use up memory or cause a panic), both assigned on 29
-December 2026; those two never had ignore entries. `cargo audit` and `cargo deny` both passed
-with all three gone (CI run 52698189868).
+9cf119a0), so accesskit did not have to move to `zbus` 6. An
+earlier lockfile bump had already put the tree on 5.19.1, which
+made the ignore stale: another instance of what the *Fail CI on
+an ignore that suppresses nothing* future-work entry would
+catch, found by hand.
+
+Two more advisories were fixed by the same lockfile bump, which
+moved the tree to `zbus` 5.19.2 and `zvariant` 5.15.2:
+`RUSTSEC-2026-0740` (`zbus`: one peer message can use up to
+3 GiB of memory, end the bus connection or cause a panic) and
+`RUSTSEC-2026-0741` (`zvariant`: untrusted data can use up
+memory or cause a panic), both assigned on 29 December 2026.
+Neither ever had an ignore entry. `cargo audit` and `cargo
+deny` both passed afterwards (CI run 52698189868): one ignore
+deleted, two advisories never ignored, none failing.
 
 The remaining items are on the `[advisories].ignore` lists
 with inline rationale so that the scanners pass against
@@ -276,7 +280,13 @@ the ignored list (or, better, gets fixed).
   eframe's Linux accessibility stack (`egui-winit` ->
   `accesskit_winit` -> `accesskit_unix` -> `atspi` /
   `zbus` 5.x), so there is nothing to change on our side
-  until accesskit moves to `zbus` 6.
+  until accesskit moves to `zbus` 6. Upstream backports
+  security fixes to the 5.x line (0724 in 5.19.1, 0740 and
+  0741 in 5.19.2), so this is an unmaintained-status
+  problem, not a security deadline. Building eframe without
+  its `accesskit` feature would clear these crates from the
+  tree but costs screen-reader support on all three
+  platforms, so it is rejected.
 - **Attack surface:** D-Bus message (de)serialisation for
   the AT-SPI accessibility bus on Linux. Unmaintained-status
   advisories, not vulnerabilities.
