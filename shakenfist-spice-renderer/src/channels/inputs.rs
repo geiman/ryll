@@ -37,11 +37,9 @@ const MOTION_WEDGE_THRESHOLD: u32 = 100;
 
 /// Tracks whether the motion ack window is merely busy or wedged.
 ///
-/// The window drains only on `MOUSE_MOTION_ACK`, and a server does
-/// not acknowledge what it never consumed — so sending the pointer
-/// message form the negotiated mouse mode does not use fills the
-/// window once and then drops every move for the rest of the session,
-/// silently. A short run of drops, by contrast, is an ordinary burst.
+/// The window drains only on `MOUSE_MOTION_ACK`. If those stop, it
+/// fills, and then positions are dropped and motion is held back until
+/// a button event sends it. A short run of either is just a burst.
 ///
 /// Separated from [`InputsChannel`] so the "warn once per wedge, and
 /// again if it wedges a second time" rule can be tested without a
@@ -104,8 +102,8 @@ enum WedgeCause {
 }
 
 /// Most motion bunches [`MotionRoundTrip`] waits on at once. The send
-/// throttle keeps two outstanding, and the position updates sent with
-/// each button press and release can add a few more. Past this the
+/// throttle keeps two outstanding, and the held-back motion and position
+/// sent with each button press and release can add more. Past this the
 /// server is falling behind or not acknowledging at all (see
 /// [`MotionWedgeDetector`]), and the oldest bunch is forgotten: its ack,
 /// if it ever comes, gives no sample.
@@ -119,9 +117,9 @@ const MAX_ROUND_TRIPS_PENDING: usize = 8;
 /// spice-server counts every `MOUSE_POSITION` and `MOUSE_MOTION` it
 /// receives and acknowledges each `MOTION_ACK_BUNCH`-th, as andris does,
 /// so the n-th ack answers the (n x `MOTION_ACK_BUNCH`)-th pointer
-/// message ryll sent. That includes the position update sent with each
-/// button press and release, which the send throttle counts but does
-/// not gate.
+/// message ryll sent. That includes the held-back motion and the
+/// position sent with each button press and release, which the send
+/// throttle counts but does not gate.
 ///
 /// Bunches are numbered, so the n-th ack is paired with bunch n by
 /// number rather than by queue position: forgetting a bunch the server
@@ -227,9 +225,13 @@ pub struct InputsChannel {
     button_state: u32,
     /// Pointer messages (`MOUSE_POSITION` and `MOUSE_MOTION`) sent and
     /// not yet acknowledged, as the server counts them: every one sent,
-    /// gated or not. Moves are dropped while it is at
-    /// `MOTION_ACK_BUNCH * 2` or more.
+    /// gated or not. While it is at `MOTION_ACK_BUNCH * 2` or more,
+    /// positions are dropped and relative motions held back.
     motion_count: u32,
+    /// Relative motion not sent yet. A later position makes up for one
+    /// that was dropped, but nothing makes up for a dropped motion: the
+    /// pointer would fall short of where the user moved it.
+    unsent_motion: (i32, i32),
     /// Distinguishes a busy ack window from a wedged one. See
     /// [`MotionWedgeDetector`].
     motion_wedge: MotionWedgeDetector,
@@ -297,6 +299,7 @@ impl InputsChannel {
             last_key_time: None,
             button_state: 0,
             motion_count: 0,
+            unsent_motion: (0, 0),
             motion_wedge: MotionWedgeDetector::default(),
             last_ack,
             motion_round_trip: MotionRoundTrip::default(),
@@ -599,6 +602,12 @@ impl InputsChannel {
                         .emit(ChannelEvent::InputRoundTrip { rtt_ms })
                         .await;
                 }
+                // There may be room again for what was held back.
+                // spice-gtk sends it without looking, but clicks can
+                // have filled the window beyond this ack.
+                if self.motion_count < MOTION_ACK_BUNCH * 2 {
+                    self.send_unsent_motion().await?;
+                }
             }
 
             inputs_server::SET_ACK => {
@@ -770,6 +779,9 @@ impl InputsChannel {
             }
 
             InputEvent::MouseMove { x, y } => {
+                // The mouse mode has changed, and this says where the
+                // pointer is without it.
+                self.unsent_motion = (0, 0);
                 // Throttle: don't exceed MOTION_ACK_BUNCH * 2 pending
                 if self.motion_count < MOTION_ACK_BUNCH * 2 {
                     self.record_motion(InputEventRecord {
@@ -799,40 +811,29 @@ impl InputsChannel {
 
             InputEvent::MouseMotion { dx, dy } => {
                 // Server mouse mode: send relative deltas.
+                let (unsent_dx, unsent_dy) = self.unsent_motion;
+                self.unsent_motion = (unsent_dx.saturating_add(dx), unsent_dy.saturating_add(dy));
                 if self.motion_count < MOTION_ACK_BUNCH * 2 {
-                    self.record_motion(InputEventRecord {
-                        event_type: "MouseMotion".to_string(),
-                        scancode: 0,
-                        x: dx as u32,
-                        y: dy as u32,
-                        button_mask: self.button_state,
-                        timestamp_secs: ts,
-                    });
-
-                    let mut payload = Vec::new();
-                    MouseMotion {
-                        dx,
-                        dy,
-                        buttons_state: self.button_state as u16,
-                    }
-                    .write(&mut payload);
-                    let msg = make_message(inputs_client::MOUSE_MOTION, &payload);
-                    self.send_with_log(inputs_client::MOUSE_MOTION, &msg)
-                        .await?;
+                    self.send_unsent_motion().await?;
                 } else {
                     self.note_motion_throttled(inputs_client::MOUSE_MOTION);
                 }
             }
 
             InputEvent::MouseDown { button, x, y } => {
-                // Send position before button press. spice-gtk does the
-                // same: channel-inputs.c:438-439 calls send_motion() +
-                // send_position() immediately before marshalling the
-                // press message. This ensures the server knows the
+                // Send motion and position before button press, like
+                // spice-gtk's spice_inputs_channel_button_press().
+                // This ensures the server knows the
                 // cursor location at the moment of the click, which
                 // matters when the user clicks without moving first
                 // (e.g. clicking a button that appeared under the
                 // cursor after a dialog opened).
+                //
+                // Relative motion goes before the button state changes,
+                // here and on release. spice-gtk changes it first, which
+                // drags with a button that was not down yet, or cuts the
+                // end off a drag.
+                self.send_unsent_motion().await?;
                 let mut pos_payload = Vec::new();
                 MousePosition {
                     x,
@@ -871,11 +872,12 @@ impl InputsChannel {
             }
 
             InputEvent::MouseUp { button, x, y } => {
-                // Clear button state first, then send position with
-                // cleared state before the release — matches spice-gtk
-                // ordering (channel-inputs.c:509-510 calls send_motion()
-                // + send_position() before marshalling the release
-                // message, after clearing the button mask at line 502).
+                // Held-back motion goes first, with the button still
+                // down, as it was while the pointer moved. Then the
+                // state is cleared, and the position goes with that, as
+                // in spice_inputs_channel_button_release(), which clears
+                // it before the motion too: see MouseDown for why not here.
+                self.send_unsent_motion().await?;
                 self.button_state &= !button;
 
                 let mut pos_payload = Vec::new();
@@ -1042,9 +1044,35 @@ impl InputsChannel {
         Ok(())
     }
 
-    /// Note a pointer move of `msg_type` (`MOUSE_POSITION` or
-    /// `MOUSE_MOTION`) dropped by the ack-window throttle, and complain
-    /// once per wedge if the throttle looks wedged rather than merely
+    /// Send the relative motion that has added up, if any.
+    async fn send_unsent_motion(&mut self) -> Result<()> {
+        let (dx, dy) = std::mem::take(&mut self.unsent_motion);
+        if (dx, dy) == (0, 0) {
+            return Ok(());
+        }
+        self.record_motion(InputEventRecord {
+            event_type: "MouseMotion".to_string(),
+            scancode: 0,
+            x: dx as u32,
+            y: dy as u32,
+            button_mask: self.button_state,
+            timestamp_secs: self.traffic.elapsed().as_secs_f64(),
+        });
+
+        let mut payload = Vec::new();
+        MouseMotion {
+            dx,
+            dy,
+            buttons_state: self.button_state as u16,
+        }
+        .write(&mut payload);
+        let msg = make_message(inputs_client::MOUSE_MOTION, &payload);
+        self.send_with_log(inputs_client::MOUSE_MOTION, &msg).await
+    }
+
+    /// Note a pointer move of `msg_type` stopped by the ack-window
+    /// throttle, a `MOUSE_POSITION` dropped or a `MOUSE_MOTION` held
+    /// back, and complain once per wedge if the throttle looks wedged rather than merely
     /// busy.
     ///
     /// The throttle matches spice-gtk (`channel-inputs.c`): at most
@@ -1055,10 +1083,9 @@ impl InputsChannel {
     ///
     /// What is not normal is the window never draining. The count
     /// only falls on an ack, so if the server acks nothing the
-    /// window stays full and every later pointer move is discarded —
-    /// the guest pointer just stops moving. Two causes produce that,
-    /// and the warning says which one the rest of the session points
-    /// at (see [`WedgeCause`]).
+    /// window stays full and motion only goes out with a click: the
+    /// guest pointer just stops. Two causes produce that, and the
+    /// warning says which the session points at (see [`WedgeCause`]).
     ///
     /// [`MOTION_WEDGE_THRESHOLD`] consecutive drops with no
     /// intervening ack is the line between busy and wedged. Below it,
@@ -1086,9 +1113,9 @@ impl InputsChannel {
     /// is sending, which says which mouse mode it believes is in use.
     fn wedge_warning(&self, msg_type: u16) -> String {
         let head = format!(
-            "inputs: {} consecutive pointer moves dropped with {} motions \
-             outstanding and no MOUSE_MOTION_ACK in between; further motion \
-             will be dropped silently.",
+            "inputs: {} consecutive pointer moves throttled with {} motions \
+             outstanding and no MOUSE_MOTION_ACK in between; further ones will \
+             be throttled silently.",
             self.motion_wedge.drops(),
             self.motion_count
         );
@@ -3089,6 +3116,9 @@ mod tests {
     mod motion_accounting {
         use std::sync::{Arc, Mutex};
 
+        use shakenfist_spice_protocol::messages::{
+            make_message, MessageHeader, MouseButton, MouseMotion, MousePosition, WireType,
+        };
         use shakenfist_spice_protocol::{inputs_client, inputs_server};
         use tokio::sync::mpsc;
 
@@ -3204,6 +3234,137 @@ mod tests {
                 .expect("sent");
             assert_eq!(channel.motion_wedge.drops(), 0, "the move was throttled");
             assert_eq!(channel.motion_count, MOTION_ACK_BUNCH + 1);
+        }
+
+        async fn move_by(channel: &mut InputsChannel, dx: i32, dy: i32) {
+            channel
+                .handle_input_event(InputEvent::MouseMotion { dx, dy })
+                .await
+                .expect("a motion is not an error");
+        }
+
+        /// How far the motions sent so far add up to.
+        fn moved(channel: &InputsChannel) -> (i32, i32) {
+            channel
+                .recent_motion
+                .iter()
+                .filter(|e| e.event_type == "MouseMotion")
+                .fold((0, 0), |(x, y), e| (x + e.x as i32, y + e.y as i32))
+        }
+
+        /// A relative motion that finds the window full is not dropped:
+        /// the pointer would end up short of where the user moved it.
+        /// It goes out, added to any others, once an ack makes room.
+        #[tokio::test]
+        async fn motion_that_finds_the_window_full_goes_with_the_next_ack() {
+            let (mut channel, _peers) = test_inputs_channel().await;
+            for _ in 0..30 {
+                move_by(&mut channel, 3, -2).await;
+            }
+            let window = MOTION_ACK_BUNCH * 2;
+            assert_eq!(channel.motion_count, window);
+            assert_eq!(moved(&channel), (24, -16));
+
+            ack(&mut channel).await;
+            assert_eq!(moved(&channel), (90, -60));
+            assert_eq!(channel.motion_count, window - MOTION_ACK_BUNCH + 1);
+
+            // Nothing is left to send with the next one.
+            ack(&mut channel).await;
+            assert_eq!(moved(&channel), (90, -60));
+            assert_eq!(channel.motion_count, 1);
+        }
+
+        /// A press or release happens where the pointer is by then, so
+        /// motion that is waiting goes first, window or no window, and
+        /// with the buttons that were down while it moved.
+        #[tokio::test]
+        async fn motion_that_is_waiting_goes_before_a_button() {
+            let (button, x, y) = (1, 0, 0);
+            let press = InputEvent::MouseDown { button, x, y };
+            let release = InputEvent::MouseUp { button, x, y };
+            for (event, before, after, sent) in [
+                (press, 0, 1, inputs_client::MOUSE_PRESS),
+                (release, 1, 0, inputs_client::MOUSE_RELEASE),
+            ] {
+                let (mut channel, mut peers) = test_inputs_channel().await;
+                channel.button_state = before;
+                for _ in 0..30 {
+                    move_by(&mut channel, 3, -2).await;
+                }
+                let motion_len = MessageHeader::SIZE + MouseMotion::SIZE;
+                peers.read_sent(motion_len * 8).await;
+
+                channel.handle_input_event(event).await.expect("sent");
+                let mut payload = Vec::new();
+                MouseMotion {
+                    dx: 66,
+                    dy: -44,
+                    buttons_state: before as u16,
+                }
+                .write(&mut payload);
+                assert_eq!(
+                    peers.read_sent(motion_len).await,
+                    make_message(inputs_client::MOUSE_MOTION, &payload)
+                );
+                let position = peers
+                    .read_sent(MessageHeader::SIZE + MousePosition::SIZE)
+                    .await;
+                assert_eq!(position[..2], inputs_client::MOUSE_POSITION.to_le_bytes());
+                let button = peers
+                    .read_sent(MessageHeader::SIZE + MouseButton::SIZE)
+                    .await;
+                assert_eq!(button[..2], sent.to_le_bytes());
+                assert_eq!(channel.button_state, after);
+
+                // Two more to acknowledge than the window holds. One ack
+                // sends nothing twice.
+                assert_eq!(channel.motion_count, MOTION_ACK_BUNCH * 2 + 2);
+                ack(&mut channel).await;
+                assert_eq!(channel.motion_count, MOTION_ACK_BUNCH + 2);
+            }
+        }
+
+        /// Clicks go out whatever the window, so an ack may not make
+        /// room. What waits then goes with a later one.
+        #[tokio::test]
+        async fn motion_that_waits_behind_clicks_waits_for_room() {
+            let (mut channel, _peers) = test_inputs_channel().await;
+            for _ in 0..MOTION_ACK_BUNCH + 2 {
+                click(&mut channel).await;
+            }
+            move_by(&mut channel, 3, -2).await;
+            ack(&mut channel).await;
+            assert_eq!(moved(&channel), (0, 0));
+            ack(&mut channel).await;
+            assert_eq!(moved(&channel), (3, -2));
+        }
+
+        /// A position means the mouse mode has changed, and motion from
+        /// before that is not to turn up later.
+        #[tokio::test]
+        async fn motion_that_is_waiting_goes_away_with_its_mouse_mode() {
+            let (mut channel, _peers) = test_inputs_channel().await;
+            for _ in 0..30 {
+                move_by(&mut channel, 3, -2).await;
+            }
+            channel
+                .handle_input_event(InputEvent::MouseMove { x: 1, y: 1 })
+                .await
+                .expect("a throttled move is not an error");
+            ack(&mut channel).await;
+            assert_eq!(moved(&channel), (24, -16));
+        }
+
+        /// Motions that cancel out while waiting need no message.
+        #[tokio::test]
+        async fn motion_that_cancels_out_is_not_sent() {
+            let (mut channel, _peers) = test_inputs_channel().await;
+            for step in [1, 1, 1, 1, 1, 1, 1, 1, 5, -5] {
+                move_by(&mut channel, step, -step).await;
+            }
+            ack(&mut channel).await;
+            assert_eq!(channel.motion_count, MOTION_ACK_BUNCH);
         }
 
         /// A window wedged while nothing at all arrives from the server
