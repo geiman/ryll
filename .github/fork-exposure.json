@@ -1,0 +1,86 @@
+{
+  "ci.yml:check_paths": {
+    "exposure": "NO_CHECKOUT",
+    "reason": "Reads the changed-file list from the pull request API. Its only checkout step runs on merge_group, so a fork pull request puts no content on the persistent static pool."
+  },
+  "ci.yml:lint": {
+    "exposure": "RUNS_PR_CODE",
+    "reason": "Checks out the merge ref and runs `make lint` and `make package-check` from it, so the branch's Makefile, .cargo/config.toml and every dependency build.rs execute on the runner. Fork-guarded, and an external run waits for approval."
+  },
+  "ci.yml:check-windows": {
+    "exposure": "RUNS_PR_CODE",
+    "reason": "Runs `make check-windows` from the checkout, cross-compiling the branch's code in the devcontainer the branch defines. Fork-guarded, and an external run waits for approval."
+  },
+  "ci.yml:build-linux": {
+    "exposure": "RUNS_PR_CODE",
+    "reason": "Runs `make release`, the --web smoke tests, `make test`, `make test-crates` and the .deb and .rpm builds from the checkout, so the branch's build and test code executes. Fork-guarded, and an external run waits for approval."
+  },
+  "ci.yml:cargo-audit": {
+    "exposure": "RUNS_PR_CODE",
+    "reason": "Installs the cargo-audit CLI and runs it in the checkout, where cargo honours the branch's .cargo/config.toml [alias] and [build] keys. Fork-guarded, and an external run waits for approval."
+  },
+  "ci.yml:cargo-deny": {
+    "exposure": "RUNS_PR_CODE",
+    "reason": "Runs cargo-deny-action against the branch's deny.toml with the branch's .cargo/config.toml in effect. Fork-guarded, and an external run waits for approval."
+  },
+  "ci.yml:gitleaks": {
+    "exposure": "READS_PR_CODE",
+    "reason": "Installs its own gitleaks binary and scans the tree and history as data, executing none of it. On a fork pull request .gitleaks.toml and .gitleaksignore are first replaced with the base branch's, and the pull request's own commits are re-scanned through a textconv, so the fork cannot silence it. This is the one lane a fork pull request still runs."
+  },
+  "ci.yml:automated_reviewer": {
+    "exposure": "RUNS_PR_CODE",
+    "reason": "Calls shakenfist/actions' pr-auto-review.yml, whose review job holds [self-hosted, claude-code], checks out the merge ref and runs an agent over it. The fork guard lives in that called workflow, so it cannot be read here and there is no local runs-on: to carry a comment."
+  },
+  "ci.yml:shellcheck": {
+    "exposure": "RUNS_PR_CODE",
+    "reason": "Runs tools/run-shellcheck.sh, the actionlint pre-commit hook and a dozen tools/test-*.sh and tools/*.py checkers, all from the checkout. Fork-guarded, and an external run waits for approval."
+  },
+  "ci.yml:bidi-check": {
+    "exposure": "RUNS_PR_CODE",
+    "reason": "Runs tools/check-bidi.sh from the checkout. Fork-guarded, and an external run waits for approval."
+  },
+  "ci.yml:source-size-ratchet": {
+    "exposure": "RUNS_PR_CODE",
+    "reason": "Runs tools/source-size-ratchet.py from the checkout against the branch's own baselines. Fork-guarded, and an external run waits for approval."
+  },
+  "ci.yml:runner-labels": {
+    "exposure": "RUNS_PR_CODE",
+    "reason": "Runs tools/check-runner-labels.py and its unit tests from the checkout. Fork-guarded, and an external run waits for approval."
+  },
+  "ci.yml:offline-mount": {
+    "exposure": "RUNS_PR_CODE",
+    "reason": "Runs tools/check-offline-mount.sh from the checkout, which starts a container with the Makefile's own DOCKER_RUN_OFFLINE mount flags. Both come from the branch. Fork-guarded, and an external run waits for approval."
+  },
+  "ci.yml:skillsaw": {
+    "exposure": "RUNS_PR_CODE",
+    "reason": "Runs `pre-commit run skillsaw` over the agent context and tools/test-wave0-scan.sh from the checkout. The branch's .pre-commit-config.yaml chooses the hook repo and rev, so a fork chooses which code pre-commit builds and runs. Fork-guarded, and an external run waits for approval."
+  },
+  "ci.yml:can_see_status": {
+    "exposure": "NO_CHECKOUT",
+    "reason": "Runs `true` as its only step and checks out no tree."
+  },
+  "ci.yml:can_enqueue": {
+    "exposure": "NO_CHECKOUT",
+    "reason": "Evaluates a jq expression over the needs context and checks out no tree."
+  },
+  "codeql-analysis.yml:check_paths": {
+    "exposure": "NO_CHECKOUT",
+    "reason": "Reads the changed-file list from the pull request API and checks out nothing on any trigger."
+  },
+  "codeql-analysis.yml:analyze": {
+    "exposure": "RUNS_PR_CODE",
+    "reason": "Checks out the merge ref and lets CodeQL autobuild run the branch's build on the shared static pool. Fork-guarded, and an external run waits for approval; a fork's change is scanned by the push after it merges instead."
+  },
+  "mermaid-lint.yml:mermaid-lint": {
+    "exposure": "READS_PR_CODE",
+    "reason": "The checker comes from shakenfist/actions at @main, not from the checkout, and renders the branch's tracked markdown as data inside a --network none container. It reads tools/mermaid-lint-exclude if the branch carries one, and executes nothing from it. The job is fork-guarded anyway, because a fork can still edit this workflow."
+  },
+  "proxmox-functional.yml:proxmox-functional": {
+    "exposure": "RUNS_PR_CODE",
+    "reason": "Runs `make release` and then tools/proxmox-smoke.py from the checkout against a Shaken Fist instance the lane creates with the runner's own mesh key. Fork-guarded -- the strongest guard in the repository, since this lane spends /srv/github/id_ci -- and an external run waits for approval."
+  },
+  "rdp-smoke.yml:rdp-smoke": {
+    "exposure": "RUNS_PR_CODE",
+    "reason": "Runs `make release-rdp` and `make rdp-smoke` from the checkout, which build and drive the branch's own binary under QEMU. Fork-guarded, and an external run waits for approval."
+  }
+}

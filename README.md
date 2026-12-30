@@ -95,6 +95,7 @@ directory:
 - [Configuration](https://github.com/shakenfist/ryll/blob/develop/docs/configuration.md) - CLI options and .vv file format
 - [Web frontend guide](https://github.com/shakenfist/ryll/blob/develop/docs/web-frontend.md) - Operator guide for `--web` mode
 - [RDP frontend guide](https://github.com/shakenfist/ryll/blob/develop/docs/rdp-frontend.md) - Operator guide for `--rdp` mode
+- [Reading guide](https://github.com/shakenfist/ryll/blob/develop/docs/reading-guide.md) - An order to read the code in, and what to look at in each part
 - [Development](https://github.com/shakenfist/ryll/blob/develop/docs/development.md) - Building, testing, CI, and contributing
 - [macOS Development](https://github.com/shakenfist/ryll/blob/develop/docs/development-macos.md) - Build and test locally on macOS
 - [Troubleshooting](https://github.com/shakenfist/ryll/blob/develop/docs/troubleshooting.md) - Common issues and debugging

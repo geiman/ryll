@@ -684,10 +684,6 @@
       "author": "mikal"
     },
     {
-      "path": ".github/workflows/release.yml",
-      "author": "mikal"
-    },
-    {
       "path": ".github/workflows/proxmox-functional.yml",
       "author": "mikal"
     },
@@ -721,10 +717,6 @@
     },
     {
       "path": "docs/session-lifecycle.md",
-      "author": "mikal"
-    },
-    {
-      "path": "docs/index.md",
       "author": "mikal"
     },
     {
@@ -872,10 +864,6 @@
       "author": "mikal"
     },
     {
-      "path": "tools/check-fork-guards.py",
-      "author": "mikal"
-    },
-    {
       "path": "tools/web-soak.sh",
       "author": "mikal"
     },
@@ -953,10 +941,6 @@
     },
     {
       "path": "ryll/src/web/cursor.rs",
-      "author": "mikal"
-    },
-    {
-      "path": "PLAN-TEMPLATE.md",
       "author": "mikal"
     },
     {
@@ -1224,10 +1208,6 @@
       "author": "mikal"
     },
     {
-      "path": "README.md",
-      "author": "mikal"
-    },
-    {
       "path": "ryll/src/lock_keys.rs",
       "author": "mikal"
     },
@@ -1349,10 +1329,6 @@
     },
     {
       "path": "docs/spice-protocol.md",
-      "author": "mikal"
-    },
-    {
-      "path": ".github/workflows/codeql-analysis.yml",
       "author": "mikal"
     },
     {
@@ -1568,14 +1544,6 @@
       "author": "mikal"
     },
     {
-      "path": "ARCHITECTURE.md",
-      "author": "mikal"
-    },
-    {
-      "path": "tools/comment-block-exclude",
-      "author": "mikal"
-    },
-    {
       "path": "shakenfist-spice-usbredir/Cargo.toml",
       "author": "mikal"
     },
@@ -1593,6 +1561,38 @@
     },
     {
       "path": "shakenfist-spice-renderer",
+      "author": "mikal"
+    },
+    {
+      "path": ".pre-commit-config.yaml",
+      "author": "mikal"
+    },
+    {
+      "path": "docs/development.md",
+      "author": "mikal"
+    },
+    {
+      "path": "shakenfist-spice-webrtc/src/offer.rs",
+      "author": "mikal"
+    },
+    {
+      "path": "shakenfist-spice-webrtc/src",
+      "author": "mikal"
+    },
+    {
+      "path": "shakenfist-spice-webrtc",
+      "author": "mikal"
+    },
+    {
+      "path": "ryll/src/web/signalling.rs",
+      "author": "mikal"
+    },
+    {
+      "path": "tools/source-size-ratchet.py",
+      "author": "mikal"
+    },
+    {
+      "path": "docs/web-mode-internals.md",
       "author": "mikal"
     }
   ],

@@ -72,15 +72,6 @@ ignore = [
     # reports. Tracked in PLAN-supply-chain-followups.md item 9.
     # https://rustsec.org/advisories/RUSTSEC-2026-0620
     "RUSTSEC-2026-0620",
-
-    # RUSTSEC-2026-0724: zbus before 6.9.0 stops reading from a
-    # connection after a message with an unknown header field. Only
-    # accesskit uses zbus here, on connections of its own, so the
-    # worst case is losing screen-reader support until ryll restarts.
-    # No released accesskit_unix or atspi accepts zbus 6. Tracked in
-    # PLAN-supply-chain-followups.md item 10.
-    # https://rustsec.org/advisories/RUSTSEC-2026-0724
-    "RUSTSEC-2026-0724",
 ]
 
 [licenses]

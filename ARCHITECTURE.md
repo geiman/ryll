@@ -265,6 +265,9 @@ ryll/src/
     │                    #   outbound queue the relays feed, and the
     │                    #   writer task that drains it onto the bridge
     ├── cursor.rs        # Cursor relay → control datachannel
+    ├── notifications.rs # Renderer → notification store relay
+    ├── scancode_parity.rs # The browser's scancode table, checked against
+    │                    #   the renderer's
     ├── inputs.rs        # Input relay ← control datachannel, plus the
     │                    #   mouse-mode tracker that chooses between
     │                    #   absolute and relative pointer messages
@@ -276,6 +279,13 @@ ryll/src/
 shakenfist-spice-renderer/src/
 ├── channels/            # Per-channel handlers
 │   ├── main_channel.rs  # Session negotiation, ping/pong
+│   ├── agent_queue.rs   # Outgoing guest-agent data, released one
+│   │                    #   AGENT_DATA chunk per server token
+│   ├── properties.rs    # Generated-input properties over every
+│   │                    #   channel's message dispatch
+│   ├── watchdog.rs      # K1 hang watchdog
+│   ├── test_support.rs  # Shared scaffolding for channel-handler tests
+│   ├── volume.rs        # Volume state shared with audio playback
 │   ├── display.rs       # Display, GLZ dictionary, draw-op decode
 │   ├── stream_compose.rs # A decoded video-stream frame cropped,
 │   │                    #   flipped, scaled and clipped into what
@@ -293,14 +303,20 @@ shakenfist-spice-renderer/src/
 │   └── server.rs        # Server::bind, Server::run: accept, dispatch
 ├── display/
 │   ├── surface.rs       # DisplaySurface pixel buffer + draw-op API
+│   ├── clip.rs          # A draw's clip reduced to the part of its
+│   │                    #   destination it leaves
 │   └── damage.rs        # DamageRegion: rectangles written since a
 │                        #   consumer last took them
 ├── encoder/
 │   ├── mod.rs           # Re-exports
 │   ├── frame_source.rs  # FrameSource trait, FrameRef, SyntheticFrameSource
 │   ├── h264.rs          # H264Encoder (RGBA adapter over the compression
-│   │                    #   crate's encoder), EncodedFrame
+│   │                    #   crate's encoder)
+│   ├── types.rs         # EncodedFrame and the other types shared by the
+│   │                    #   encoder task and its consumers
 │   └── task.rs          # EncoderTask, EncoderControl
+├── lock_keys.rs         # The client keyboard's lock state, as the inputs
+│                        #   channel reports it
 ├── surface_mirror.rs    # SurfaceMirror: egui-free surface state for --web
 ├── playback_sink.rs     # PlaybackSink trait, PlaybackOutput (local
 │                        #   device or sink), PlaybackFormat
