@@ -1666,13 +1666,16 @@ impl DisplayChannel {
                 self.events.emit(ChannelEvent::Notification(entry)).await;
             }
 
+            // This and INVAL_ALL_PIXMAPS are about the image cache alone.
+            // The GLZ dictionary's ids are numbered separately, and
+            // win_head_dist says when an image leaves it: until then the
+            // encoder may still refer to it.
             display_server::INVALIDATE_LIST => {
                 // Wire: u16 count + (u8 type + u64 id) per entry
                 if payload.len() >= 2 {
                     let count = read_u16_le(payload, 0) as usize;
                     let entry_size = 9; // u8 type + u64 id
                     let mut removed = 0usize;
-                    let mut glz_removed = 0usize;
                     for i in 0..count {
                         let offset = 2 + i * entry_size + 1; // skip type byte
                         if offset + 8 > payload.len() {
@@ -1682,32 +1685,22 @@ impl DisplayChannel {
                         if self.image_cache.remove(&id) {
                             removed += 1;
                         }
-                        if self.glz_dictionary.remove(&id) {
-                            glz_removed += 1;
-                        }
                     }
                     debug!(
-                        "display: inval_list: removed {}/{} from image_cache, \
-                         {}/{} from glz_dict (cache now {}, glz now {})",
+                        "display: inval_list: removed {}/{} from image_cache (now {})",
                         removed,
                         count,
-                        glz_removed,
-                        count,
-                        self.image_cache.len(),
-                        self.glz_dictionary.len()
+                        self.image_cache.len()
                     );
                 }
             }
 
             display_server::INVAL_ALL_PIXMAPS => {
-                let glz_len = self.glz_dictionary.len();
                 debug!(
-                    "display: inval_all_pixmaps: clearing {} cached images + {} glz entries",
-                    self.image_cache.len(),
-                    glz_len
+                    "display: inval_all_pixmaps: clearing {} cached images",
+                    self.image_cache.len()
                 );
                 self.image_cache.clear();
-                self.glz_dictionary.clear();
             }
 
             // Palettes are only used by the 1/4/8-bit bitmap formats and
@@ -5899,6 +5892,34 @@ mod tests {
             .is_some());
         assert!(channel.image_cache.is_empty());
         assert_eq!(channel.glz_dictionary.image_ids(), [5]);
+    }
+
+    #[tokio::test]
+    async fn invalidating_pixmaps_leaves_the_glz_dictionary_alone() {
+        let mut list = 1u16.to_le_bytes().to_vec();
+        list.push(1); // a pixmap
+        list.extend_from_slice(&5u64.to_le_bytes());
+        for (msg_type, payload) in [
+            (display_server::INVALIDATE_LIST, &list[..]),
+            (display_server::INVAL_ALL_PIXMAPS, &[0]), // no channels to wait for
+        ] {
+            let (mut channel, mut peers) = test_display_channel().await;
+            // The same id in the cache and the dictionary.
+            let image = glz_1x2(5, 5, IMAGE_FLAGS_CACHE_ME, true, false, TWO_BLUES);
+            assert!(drawn_blues(&mut channel, &mut peers, &image)
+                .await
+                .is_some());
+            assert_eq!(channel.image_cache.len(), 1);
+            channel
+                .handle_message(msg_type, payload)
+                .await
+                .expect("an invalidation must not error");
+
+            assert!(channel.image_cache.is_empty());
+            let copy = glz_1x2(6, 6, 0, true, false, &[0x40, 0, 1]);
+            let drawn = drawn_blues(&mut channel, &mut peers, &copy).await;
+            assert_eq!(drawn, Some([10, 20]), "message {msg_type}");
+        }
     }
 
     #[tokio::test]
