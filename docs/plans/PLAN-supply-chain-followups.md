@@ -58,9 +58,11 @@ those items stay below under *Tracked warnings*.
 
 In December 2026 another ignore was removed because its advisory
 was genuinely fixed: `RUSTSEC-2026-0724` (zbus stops reading
-after an unknown header field). Its fix was backported to
-`zbus` 5.19.1 (patched range `^5.19.1`), so accesskit did not
-have to move to `zbus` 6. An earlier lockfile bump had already
+after an unknown header field). The advisory was assigned on 27
+December 2026 with only `zbus` 6.9.0 patched, which is what the
+ignore's rationale recorded. On 28 December the advisory-db
+added `5.19.1` to its patched versions (advisory-db commit
+9cf119a0), so accesskit did not have to move to `zbus` 6. An earlier lockfile bump had already
 put the tree on 5.19.1, so the ignore was stale when removed:
 another instance of what the *Fail CI on an ignore that
 suppresses nothing* future-work entry would catch, found by
@@ -68,8 +70,8 @@ hand. The same change moved the tree to `zbus` and `zvariant`
 releases that fix `RUSTSEC-2026-0740` (`zbus`: one peer message
 can use up to 3 GiB of memory, end the bus connection or cause
 a panic) and `RUSTSEC-2026-0741` (`zvariant`: untrusted data
-can use up memory or cause a panic); those two never had
-ignore entries. `cargo audit` and `cargo deny` both passed
+can use up memory or cause a panic), both assigned on 29
+December 2026; those two never had ignore entries. `cargo audit` and `cargo deny` both passed
 with all three gone (CI run 52698189868).
 
 The remaining items are on the `[advisories].ignore` lists
@@ -450,7 +452,8 @@ This plan is complete when:
 - Fail CI on an ignore that suppresses nothing. A stale
   entry survives until someone notices by hand -- which is
   how the September 2026 sweep found its four and the
-  November 2026 one its eight. cargo-deny already names them
+  November 2026 one its eight, and the December 2026 zbus bump
+  its one. cargo-deny already names them
   as `advisory-not-detected`; for `.cargo/audit.toml`, a run
   with the list emptied shows which IDs still fail. The
   lists deliberately differ (see *Situation*), so a set
