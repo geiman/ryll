@@ -813,6 +813,9 @@ fn warn_short_img_desc(op_name: &str, have: usize, offset: usize) {
     );
 }
 
+/// The id spice-server gives the primary surface, the guest's screen.
+const PRIMARY_SURFACE_ID: u32 = 0;
+
 /// How `decode_image_and_emit` should composite the decoded
 /// source pixels into the destination surface.
 #[derive(Debug, Clone, Copy)]
@@ -3070,6 +3073,18 @@ impl DisplayChannel {
                     out_width = new_w as u32;
                     out_height = new_h as u32;
                     out_pixels = cropped;
+                }
+            }
+
+            // The primary surface has no alpha to copy into, but guests
+            // leave some in the images they draw on it, and frontends
+            // would show it. A blend needs it, as may a later one from
+            // the cache or from another surface, so those keep theirs.
+            if base.surface_id == PRIMARY_SURFACE_ID
+                && !matches!(composite, CompositeMode::AlphaBlend { .. })
+            {
+                for px in out_pixels.as_chunks_mut::<4>().0 {
+                    px[3] = 255;
                 }
             }
 
@@ -5577,6 +5592,122 @@ mod tests {
             }
         }
         out
+    }
+
+    /// A draw of all of `image` at the top left of a surface: its base,
+    /// the image's pointer, its source rect and `after`, then the image
+    /// itself.
+    fn draw_payload(surface_id: u32, after: &[u8], image: &SpiceImage) -> Vec<u8> {
+        let (width, height) = (image.descriptor.width, image.descriptor.height);
+        let mut payload = Vec::new();
+        DrawBase {
+            surface_id,
+            bbox: rect((0, 0, height, width)),
+            clip: Clip::none(),
+        }
+        .write(&mut payload);
+        let image_at = payload.len() + 4 + Rect::SIZE + after.len();
+        payload.extend_from_slice(&(image_at as u32).to_le_bytes());
+        rect((0, 0, height, width)).write(&mut payload);
+        payload.extend_from_slice(after);
+        image.write(&mut payload);
+        payload
+    }
+
+    /// A DRAW_COPY to any surface: OP_PUT, no scaling and no mask.
+    fn draw_copy_to(surface_id: u32, image: &SpiceImage) -> Vec<u8> {
+        let mut after = ropd::OP_PUT.to_le_bytes().to_vec();
+        after.extend_from_slice(&[0; 14]);
+        draw_payload(surface_id, &after, image)
+    }
+
+    /// A 2x1 RGBA pixmap of a red and a green pixel with these alphas.
+    fn rgba_pixmap(id: u64, alphas: [u8; 2]) -> SpiceImage {
+        let pixels = [0, 0, 200, alphas[0], 0, 200, 0, alphas[1]];
+        let mut image = pixmap_image(id, IMAGE_FLAGS_CACHE_ME, 2, 1, 8, &pixels);
+        let ImagePayload::Bitmap(bitmap) = &mut image.payload else {
+            unreachable!()
+        };
+        bitmap.header.format = bitmap_fmt::RGBA;
+        image
+    }
+
+    #[tokio::test]
+    async fn images_are_opaque_on_the_primary_surface_alone() {
+        let (mut channel, mut peers) = test_display_channel().await;
+        let image = rgba_pixmap(7, [0, 128]);
+        let cached = from_cache_image(ImageType::FromCache, 7, 2, 1);
+        for (surface_id, image, alphas) in [
+            (0, &image, [255, 255]),
+            (0, &cached, [255, 255]),
+            (3, &cached, [0, 128]),
+        ] {
+            channel
+                .handle_message(display_server::DRAW_COPY, &draw_copy_to(surface_id, image))
+                .await
+                .expect("draw_copy must not error");
+            let events = drain_image_events(&mut peers);
+            assert_eq!(events.len(), 1);
+            let expected = vec![200, 0, 0, alphas[0], 0, 200, 0, alphas[1]];
+            assert_eq!(events[0].4, expected, "surface {surface_id}");
+        }
+    }
+
+    #[tokio::test]
+    async fn a_blend_from_the_cache_has_the_alpha_an_opaque_copy_hid() {
+        let (mut channel, mut peers) = test_display_channel().await;
+        channel
+            .handle_message(
+                display_server::DRAW_COPY,
+                &draw_copy_to(0, &rgba_pixmap(7, [0, 128])),
+            )
+            .await
+            .expect("draw_copy must not error");
+        assert_eq!(drain_image_events(&mut peers).len(), 1);
+
+        let cached = from_cache_image(ImageType::FromCache, 7, 2, 1);
+        channel
+            .handle_message(
+                display_server::DRAW_ALPHA_BLEND,
+                &alpha_blend((0, 0), 255, &cached),
+            )
+            .await
+            .expect("draw_alpha_blend must not error");
+
+        // Over a black surface, only the half-transparent pixel shows.
+        let mut surface = crate::DisplaySurface::new(0, 2, 1);
+        while let Ok(event) = peers.events.try_recv() {
+            if let ChannelEvent::ImageReadyAlpha { pixels, alpha, .. } = event {
+                surface.blit_alpha(0, 0, 2, 1, &pixels, alpha);
+            }
+        }
+        assert_eq!(surface.pixels(), [0, 0, 0, 255, 0, 100, 0, 255]);
+    }
+
+    #[tokio::test]
+    async fn a_chroma_keyed_image_is_opaque_on_the_primary_surface() {
+        let (mut channel, mut peers) = test_display_channel().await;
+        // src_color is the red pixel's 0x00RRGGBB; true_color is ignored.
+        let mut colours = 0x00C8_0000u32.to_le_bytes().to_vec();
+        colours.extend_from_slice(&[0; 4]);
+        let payload = draw_payload(0, &colours, &rgba_pixmap(7, [0, 128]));
+        channel
+            .handle_message(display_server::DRAW_TRANSPARENT, &payload)
+            .await
+            .expect("draw_transparent must not error");
+
+        let mut surface = crate::DisplaySurface::new(0, 2, 1);
+        while let Ok(event) = peers.events.try_recv() {
+            if let ChannelEvent::ImageReadyChroma {
+                pixels,
+                chroma_rgba,
+                ..
+            } = event
+            {
+                surface.blit_chroma(0, 0, 2, 1, &pixels, chroma_rgba);
+            }
+        }
+        assert_eq!(surface.pixels(), [0, 0, 0, 255, 0, 200, 0, 255]);
     }
 
     #[tokio::test]
