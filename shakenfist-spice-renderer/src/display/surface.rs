@@ -195,7 +195,9 @@ impl DisplaySurface {
 
     /// Copy a `(dest_right - dest_left, dest_bottom - dest_top)` rect from
     /// (src_x, src_y) on this surface to (dest_left, dest_top), correctly
-    /// handling overlapping source and destination rects (memmove semantics).
+    /// handling overlapping source and destination rects (memmove semantics),
+    /// also between the rects of a clip. Those should not overlap each other,
+    /// as `event_clip`'s never do: the scratch memory is the sum of them.
     #[allow(clippy::too_many_arguments)]
     pub fn copy_bits(
         &mut self,
@@ -263,32 +265,26 @@ impl DisplaySurface {
         // Step 3: apply clip rects (or just surface bounds if empty).
         // Only the destination is damage; the source is read, not
         // written.
-        let mut wrote = false;
-        if clip.is_empty() {
-            self.copy_subrect(sx, sy, dl, dt, dr, db);
-            self.damage.add(DamageRect::new(dl, dt, dr, db));
-            wrote = true;
+        let whole = [(dl, dt, dr, db)];
+        let clipped: Vec<_>;
+        let rects: &[_] = if clip.is_empty() {
+            &whole
         } else {
-            for &(cl, ct, cr, cb) in clip {
-                let il = dl.max(cl);
-                let it = dt.max(ct);
-                let ir = dr.min(cr);
-                let ib = db.min(cb);
-                if il >= ir || it >= ib {
-                    continue;
-                }
-                // Shift src by the corresponding amount.
-                let ssx = sx + (il - dl);
-                let ssy = sy + (it - dt);
-                self.copy_subrect(ssx, ssy, il, it, ir, ib);
-                self.damage.add(DamageRect::new(il, it, ir, ib));
-                wrote = true;
-            }
+            clipped = clip
+                .iter()
+                .map(|&(cl, ct, cr, cb)| (dl.max(cl), dt.max(ct), dr.min(cr), db.min(cb)))
+                .filter(|&(l, t, r, b)| l < r && t < b)
+                .collect();
+            &clipped
+        };
+        if rects.is_empty() {
+            return;
         }
-
-        if wrote {
-            self.dirty = true;
+        self.copy_subrects(sx, sy, dl, dt, rects);
+        for &(l, t, r, b) in rects {
+            self.damage.add(DamageRect::new(l, t, r, b));
         }
+        self.dirty = true;
     }
 
     /// Invert the RGB channels of every pixel in `rect`; leave alpha
@@ -518,27 +514,42 @@ impl DisplaySurface {
         }
     }
 
-    /// Copy a pre-clipped sub-rect from (sx, sy) to (dl, dt)-(dr, db).
-    /// Aliasing-safe: snapshots the source first, then writes to dest.
-    #[allow(clippy::too_many_arguments)]
-    fn copy_subrect(&mut self, sx: u32, sy: u32, dl: u32, dt: u32, dr: u32, db: u32) {
-        let stride = (self.width * 4) as usize;
-        let w = (dr - dl) as usize;
-        let h = (db - dt) as usize;
-        let row_bytes = w * 4;
+    /// Copy to each of `rects` from the pixels as far from (sx, sy) as the
+    /// rect is from (dl, dt). All of them are read before any is written,
+    /// since one rect's source may be under another. Only what is copied is
+    /// read: the server chooses the clip, and rects far apart must not cost
+    /// the memory of all that is between them.
+    fn copy_subrects(
+        &mut self,
+        sx: u32,
+        sy: u32,
+        dl: u32,
+        dt: u32,
+        rects: &[(u32, u32, u32, u32)],
+    ) {
+        let stride = self.width as usize * 4;
+        let row_bytes = |l: u32, r: u32| (r - l) as usize * 4;
+        let copied = rects
+            .iter()
+            .map(|&(l, t, r, b)| row_bytes(l, r) * (b - t) as usize)
+            .sum();
 
-        let mut scratch: Vec<u8> = vec![0; row_bytes * h];
-        for row in 0..h {
-            let src_row_start = ((sy as usize) + row) * stride + (sx as usize) * 4;
-            let scratch_start = row * row_bytes;
-            scratch[scratch_start..scratch_start + row_bytes]
-                .copy_from_slice(&self.pixels[src_row_start..src_row_start + row_bytes]);
+        let mut scratch = Vec::with_capacity(copied);
+        for &(l, t, r, b) in rects {
+            let left = (sx + (l - dl)) as usize * 4;
+            for y in t..b {
+                let start = (sy + (y - dt)) as usize * stride + left;
+                scratch.extend_from_slice(&self.pixels[start..start + row_bytes(l, r)]);
+            }
         }
-        for row in 0..h {
-            let dst_row_start = ((dt as usize) + row) * stride + (dl as usize) * 4;
-            let scratch_start = row * row_bytes;
-            self.pixels[dst_row_start..dst_row_start + row_bytes]
-                .copy_from_slice(&scratch[scratch_start..scratch_start + row_bytes]);
+        let mut unwritten = scratch.as_slice();
+        for &(l, t, r, b) in rects {
+            for y in t..b {
+                let (row, rest) = unwritten.split_at(row_bytes(l, r));
+                let start = y as usize * stride + l as usize * 4;
+                self.pixels[start..start + row.len()].copy_from_slice(row);
+                unwritten = rest;
+            }
         }
     }
 
@@ -788,6 +799,96 @@ mod tests {
         // Column 0 still has its original pattern.
         for (y, c) in c0_colours.iter().enumerate() {
             assert_eq!(pixel_at(&s, 0, y as u32), *c, "col0 row {y}");
+        }
+    }
+
+    /// What `copy_bits` should do, one pixel at a time from a copy of the
+    /// whole surface.
+    fn copy_bits_model(
+        s: &DisplaySurface,
+        (sx, sy): (u32, u32),
+        (l, t, r, b): (u32, u32, u32, u32),
+        clip: &[(u32, u32, u32, u32)],
+    ) -> Vec<u8> {
+        let mut out = s.pixels().to_vec();
+        for y in t..b.min(s.height) {
+            for x in l..r.min(s.width) {
+                let (from_x, from_y) = (sx + (x - l), sy + (y - t));
+                let clipped = !clip.is_empty()
+                    && !clip
+                        .iter()
+                        .any(|c| (c.0..c.2).contains(&x) && (c.1..c.3).contains(&y));
+                if clipped || from_x >= s.width || from_y >= s.height {
+                    continue;
+                }
+                let at = ((y * s.width + x) * 4) as usize;
+                out[at..at + 4].copy_from_slice(&pixel_at(s, from_x, from_y));
+            }
+        }
+        out
+    }
+
+    #[test]
+    fn copy_bits_clip_rects_do_not_read_what_the_others_wrote() {
+        // Apart, so `event_clip` would not merge them, and as far apart as
+        // the move goes, so one's source is where the other is written.
+        let columns = [(4, 0, 6, 14), (8, 0, 10, 14)];
+        let rows = [(0, 4, 14, 6), (0, 8, 14, 10)];
+        for (clip, (sx, sy), (dl, dt)) in [
+            (columns, (0, 0), (4, 0)),
+            (columns, (4, 0), (0, 0)),
+            (rows, (0, 0), (0, 4)),
+            (rows, (0, 4), (0, 0)),
+        ] {
+            for clip in [clip, [clip[1], clip[0]]] {
+                let mut s = numbered_surface(14, 14);
+                let expected = copy_bits_model(&s, (sx, sy), (dl, dt, 14, 14), &clip);
+                s.copy_bits(sx, sy, dl, dt, 14, 14, &clip);
+                assert_eq!(
+                    s.pixels(),
+                    expected,
+                    "({sx},{sy}) to ({dl},{dt}), clip {clip:?}"
+                );
+            }
+        }
+    }
+
+    proptest::proptest! {
+        /// Any move and clip, off the surface's edges and with clip rects
+        /// that overlap or miss included, matches the model.
+        #[test]
+        fn copy_bits_matches_a_copy_of_the_whole_surface(
+            from in (0u32..6, 0u32..6),
+            dest in (0u32..6, 0u32..6, 4u32..16, 4u32..16),
+            clip in proptest::collection::vec((0u32..12, 0u32..10, 1u32..6, 1u32..6), 0..5),
+        ) {
+            let clip: Vec<_> = clip.iter().map(|&(l, t, w, h)| (l, t, l + w, t + h)).collect();
+            let mut s = numbered_surface(11, 9);
+            let expected = copy_bits_model(&s, from, dest, &clip);
+            let changed = s.pixels() != expected;
+            s.take_damage();
+            s.copy_bits(from.0, from.1, dest.0, dest.1, dest.2, dest.3, &clip);
+            proptest::prop_assert_eq!(s.pixels(), expected);
+            proptest::prop_assert!(!changed || !s.damage().rects().is_empty());
+        }
+    }
+
+    #[test]
+    fn copy_bits_leaves_the_gap_between_clip_rects() {
+        let before = numbered_surface(8, 8);
+        let mut s = numbered_surface(8, 8);
+        s.copy_bits(0, 0, 1, 2, 8, 8, &[(5, 2, 7, 4), (1, 5, 3, 8)]);
+        for y in 0..8 {
+            for x in 0..8 {
+                let inside = ((5..7).contains(&x) && (2..4).contains(&y))
+                    || ((1..3).contains(&x) && (5..8).contains(&y));
+                let from = if inside { (x - 1, y - 2) } else { (x, y) };
+                assert_eq!(
+                    pixel_at(&s, x, y),
+                    pixel_at(&before, from.0, from.1),
+                    "({x},{y})"
+                );
+            }
         }
     }
 
