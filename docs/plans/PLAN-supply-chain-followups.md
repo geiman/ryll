@@ -33,9 +33,13 @@ All four were removed from `deny.toml` and
 reported them as `advisory-not-detected`.
 
 A fifth entry, `RUSTSEC-2026-0724` (zbus stops reading after an
-unknown header field), was removed in December 2026 for the same
-reason: the fix was backported to `zbus` 5.19.1, so accesskit did
-not have to move to `zbus` 6 first.
+unknown header field), was removed in December 2026. Its fix
+was backported to `zbus` 5.19.1 (patched range `^5.19.1`), so
+accesskit did not have to move to `zbus` 6 first. The same
+change moved the tree to `zbus` 5.19.2 and `zvariant` 5.15.2,
+which fix `RUSTSEC-2026-0740` and `RUSTSEC-2026-0741`; those
+two never had ignore entries. `cargo audit` and `cargo deny`
+both passed with all three gone (CI run 52698189868).
 
 In November 2026 eight more ignore entries were removed
 although nothing they covered had been fixed: six items, 1 and
