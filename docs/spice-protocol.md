@@ -521,8 +521,9 @@ tracked per display channel and included in bug reports for performance analysis
 ### Image cache flags
 
 The descriptor's `flags` byte controls the client's image cache, which
-holds decoded non-GLZ images keyed by `image_id` (GLZ images go to the
-GLZ dictionary instead):
+holds decoded images keyed by the descriptor's `image_id` (GLZ images go
+to the GLZ dictionary as well, under the id in their own header, whether
+or not they are to be cached):
 
 - **CACHE_ME** (bit 0): cache this image after decoding it.
 - **HIGH_BITS_SET** (bit 1): not used by ryll.
@@ -550,12 +551,12 @@ all display channels via a `GlzDictionary` struct (in the
 `shakenfist-spice-compression` crate) that wraps the image HashMap
 with a `tokio::sync::Notify`. When one channel inserts a decoded
 image, any other channel waiting on a cross-frame reference to
-that image is woken immediately instead of polling. Non-GLZ images
-are only cached when the server sets `IMAGE_FLAGS_CACHE_ME` in the
-image descriptor; GLZ images are always cached since they form the
-cross-frame reference dictionary. Server-initiated invalidation
-(`INVALIDATE_LIST`, `INVAL_ALL_PIXMAPS`) clears both the per-channel
-image cache and the shared GLZ dictionary.
+that image is woken immediately instead of polling. The dictionary
+holds each image's rows in the order they were sent, since that is what
+references count in, while the image cache holds them from the top
+down. `INVALIDATE_LIST`, `INVAL_ALL_PIXMAPS` and `RESET` affect only the
+image cache; like spice-gtk, ryll leaves the GLZ dictionary alone for all
+three.
 
 **LZ** — Simpler variant that only references pixels within the
 current image. No cross-frame dependencies.

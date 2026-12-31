@@ -17,9 +17,9 @@ use crate::{
     ByteCounter, CaptureSink, LogConfig, NotificationEntry, NotificationSource, TrafficSink,
 };
 use shakenfist_spice_compression::{
-    best_for_platform, decompress_glz, decompress_lz, decompress_spice_lz4, limits, quic_decode,
-    video, DecompressedImage, GlzDictionary, JpegDecoder, VideoDecoder, VideoDecoderError,
-    SPICE_VIDEO_CODEC_TYPE_H264, SPICE_VIDEO_CODEC_TYPE_MJPEG,
+    best_for_platform, decompress_glz_and_insert, decompress_lz, decompress_spice_lz4, limits,
+    quic_decode, video, DecompressedImage, GlzDictionary, JpegDecoder, VideoDecoder,
+    VideoDecoderError, SPICE_VIDEO_CODEC_TYPE_H264, SPICE_VIDEO_CODEC_TYPE_MJPEG,
 };
 use shakenfist_spice_protocol::constants::{bitmap_flags, bitmap_fmt, ropd, stream_flags};
 use shakenfist_spice_protocol::link::{H264Offer, SpiceStream};
@@ -1674,13 +1674,16 @@ impl DisplayChannel {
                 self.events.emit(ChannelEvent::Notification(entry)).await;
             }
 
+            // This and INVAL_ALL_PIXMAPS are about the image cache alone.
+            // The GLZ dictionary's ids are numbered separately, and
+            // win_head_dist says when an image leaves it: until then the
+            // encoder may still refer to it.
             display_server::INVALIDATE_LIST => {
                 // Wire: u16 count + (u8 type + u64 id) per entry
                 if payload.len() >= 2 {
                     let count = read_u16_le(payload, 0) as usize;
                     let entry_size = 9; // u8 type + u64 id
                     let mut removed = 0usize;
-                    let mut glz_removed = 0usize;
                     for i in 0..count {
                         let offset = 2 + i * entry_size + 1; // skip type byte
                         if offset + 8 > payload.len() {
@@ -1690,32 +1693,22 @@ impl DisplayChannel {
                         if self.image_cache.remove(&id) {
                             removed += 1;
                         }
-                        if self.glz_dictionary.remove(&id) {
-                            glz_removed += 1;
-                        }
                     }
                     debug!(
-                        "display: inval_list: removed {}/{} from image_cache, \
-                         {}/{} from glz_dict (cache now {}, glz now {})",
+                        "display: inval_list: removed {}/{} from image_cache (now {})",
                         removed,
                         count,
-                        glz_removed,
-                        count,
-                        self.image_cache.len(),
-                        self.glz_dictionary.len()
+                        self.image_cache.len()
                     );
                 }
             }
 
             display_server::INVAL_ALL_PIXMAPS => {
-                let glz_len = self.glz_dictionary.len();
                 debug!(
-                    "display: inval_all_pixmaps: clearing {} cached images + {} glz entries",
-                    self.image_cache.len(),
-                    glz_len
+                    "display: inval_all_pixmaps: clearing {} cached images",
+                    self.image_cache.len()
                 );
                 self.image_cache.clear();
-                self.glz_dictionary.clear();
             }
 
             // Palettes are only used by the 1/4/8-bit bitmap formats and
@@ -1728,9 +1721,11 @@ impl DisplayChannel {
             }
 
             display_server::RESET => {
+                // The GLZ dictionary stays, as it does in spice-gtk: every
+                // display channel shares it, and win_head_dist says when an
+                // image leaves it.
                 info!("display: reset");
                 self.image_cache.clear();
-                self.glz_dictionary.clear();
             }
 
             display_server::STREAM_CREATE => {
@@ -2674,7 +2669,7 @@ impl DisplayChannel {
                     );
                     None
                 } else {
-                    match decompress_glz(&image_data[4..], &self.glz_dictionary).await {
+                    match decompress_glz_and_insert(&image_data[4..], &self.glz_dictionary).await {
                         Ok(img) => Some(img),
                         Err(e) => {
                             warn_once!(
@@ -2729,18 +2724,19 @@ impl DisplayChannel {
                         img_desc.width as usize,
                         img_desc.height as usize,
                     ) {
-                        Ok(glz_data) => match decompress_glz(&glz_data, &self.glz_dictionary).await
-                        {
-                            Ok(img) => Some(img),
-                            Err(e) => {
-                                warn_once!(
-                                    "display:decode_failure:zlib_glz:glz_failed",
-                                    "display: ZLIB_GLZ_RGB GLZ decompression failed: {}",
-                                    e
-                                );
-                                None
+                        Ok(glz_data) => {
+                            match decompress_glz_and_insert(&glz_data, &self.glz_dictionary).await {
+                                Ok(img) => Some(img),
+                                Err(e) => {
+                                    warn_once!(
+                                        "display:decode_failure:zlib_glz:glz_failed",
+                                        "display: ZLIB_GLZ_RGB GLZ decompression failed: {}",
+                                        e
+                                    );
+                                    None
+                                }
                             }
-                        },
+                        }
                         Err(InflateGlzError::DimensionsRefused) => {
                             warn_once!(
                                 "display:decode_failure:zlib_glz:dimensions_refused",
@@ -2995,23 +2991,19 @@ impl DisplayChannel {
                 image_type,
                 Some(ImageType::GlzRgb) | Some(ImageType::ZlibGlzRgb)
             );
-            // A GLZ image's id comes from its own header, and names its
-            // entry in the GLZ dictionary. Every other image is known by
-            // its descriptor's id: some decoders (LZ, LZ4) do not set
-            // one, and the descriptor's id is what a later FromCache
-            // names.
+            // The id to report the image under. A GLZ image's comes from
+            // its own header, and names its entry in the GLZ dictionary.
+            // Every other image is known by its descriptor's id: some
+            // decoders (LZ, LZ4) do not set one.
             let image_id = if is_glz {
                 img.image_id
             } else {
                 img_desc.image_id
             };
             if is_glz {
-                // GLZ images are always cached -- they form the shared
-                // dictionary that cross-frame references depend on.
-                // insert() also notifies any waiters blocked on a
-                // cross-frame reference.
-                self.glz_dictionary.insert(img.image_id, img.pixels.clone());
-
+                // Decoding it has put it in the shared dictionary, which
+                // cross-frame references depend on.
+                //
                 // Evict images outside the sliding window. The server
                 // only generates cross-frame references to images
                 // within win_head_dist of the current image_id.
@@ -3029,12 +3021,14 @@ impl DisplayChannel {
                         );
                     }
                 }
-            } else if (img_desc.flags & (IMAGE_FLAGS_CACHE_ME | IMAGE_FLAGS_CACHE_REPLACE_ME)) != 0
-            {
-                // Only cache non-GLZ images when the server requests it.
-                // insert() replaces an existing entry, which is all
-                // CACHE_REPLACE_ME asks for.
-                let _ = self.image_cache.insert(image_id, img.pixels.clone());
+            }
+            if (img_desc.flags & (IMAGE_FLAGS_CACHE_ME | IMAGE_FLAGS_CACHE_REPLACE_ME)) != 0 {
+                // Whatever the image's type, a later FromCache names it
+                // by its descriptor's id. insert() replaces an existing
+                // entry, which is all CACHE_REPLACE_ME asks for.
+                let _ = self
+                    .image_cache
+                    .insert(img_desc.image_id, img.pixels.clone());
             }
 
             // Such a blend paints nothing, and was only decoded for the
@@ -5806,6 +5800,126 @@ mod tests {
             u64::from(refs) - 1,
             "and the snapshot publishes what the dictionary counted"
         );
+    }
+
+    /// A 1x2 RGB32 GLZ image, wrapped in zlib or not, whose header's id
+    /// is not its descriptor's.
+    fn glz_1x2(
+        descriptor_id: u64,
+        header_id: u64,
+        flags: u8,
+        top_down: bool,
+        zlib: bool,
+        body: &[u8],
+    ) -> SpiceImage {
+        let mut stream = b"  ZL".to_vec();
+        stream.extend_from_slice(&[0, 1, 0, 1, if top_down { 0x18 } else { 0x08 }]);
+        for value in [1u32, 2, 4] {
+            stream.extend_from_slice(&value.to_be_bytes());
+        }
+        stream.extend_from_slice(&header_id.to_be_bytes());
+        stream.extend_from_slice(&1u32.to_be_bytes()); // window head dist
+        stream.extend_from_slice(body);
+        let mut data = (stream.len() as u32).to_le_bytes().to_vec();
+        let image_type = if zlib {
+            let deflated = deflate(&stream);
+            data.extend_from_slice(&(deflated.len() as u32).to_le_bytes());
+            data.extend_from_slice(&deflated);
+            ImageType::ZlibGlzRgb
+        } else {
+            data.extend_from_slice(&stream);
+            ImageType::GlzRgb
+        };
+        SpiceImage {
+            descriptor: image_descriptor(descriptor_id, image_type, flags, 1, 2),
+            payload: ImagePayload::Other(data),
+        }
+    }
+
+    /// Two literal pixels, blue 10 then blue 20, for [`glz_1x2`].
+    const TWO_BLUES: &[u8] = &[1, 10, 0, 0, 20, 0, 0];
+
+    /// Draw a 1x2 image and return the blue of its two rows from the top
+    /// down, or None if nothing was drawn.
+    async fn drawn_blues(
+        channel: &mut DisplayChannel,
+        peers: &mut TestChannelPeers,
+        image: &SpiceImage,
+    ) -> Option<[u8; 2]> {
+        let payload = draw_copy_payload((0, 0, 2, 1), &[], image);
+        channel
+            .handle_message(display_server::DRAW_COPY, &payload)
+            .await
+            .expect("draw_copy must not error");
+        let events = drain_image_events(peers);
+        let (.., pixels) = events.first()?;
+        Some([pixels[2], pixels[6]])
+    }
+
+    #[tokio::test]
+    async fn glz_images_are_cached_when_the_server_asks_for_it() {
+        for (flags, from_cache) in [
+            (IMAGE_FLAGS_CACHE_ME, ImageType::FromCache),
+            (IMAGE_FLAGS_CACHE_REPLACE_ME, ImageType::FromCacheLossless),
+        ] {
+            for zlib in [false, true] {
+                let (mut channel, mut peers) = test_display_channel().await;
+                let image = glz_1x2(0x1234, 5, flags, false, zlib, TWO_BLUES);
+                let drawn = drawn_blues(&mut channel, &mut peers, &image).await;
+                assert_eq!(drawn, Some([20, 10]));
+                assert_eq!(channel.glz_dictionary.image_ids(), [5]);
+
+                let cached = from_cache_image(from_cache, 0x1234, 1, 2);
+                let drawn = drawn_blues(&mut channel, &mut peers, &cached).await;
+                assert_eq!(drawn, Some([20, 10]), "zlib: {zlib}");
+
+                // The dictionary has it in the order it was sent, which
+                // the reference counts in.
+                let copy = glz_1x2(0x5678, 6, 0, true, zlib, &[0x40, 0, 1]);
+                let drawn = drawn_blues(&mut channel, &mut peers, &copy).await;
+                assert_eq!(drawn, Some([10, 20]), "zlib: {zlib}");
+            }
+        }
+    }
+
+    #[tokio::test]
+    async fn glz_images_are_not_cached_unasked() {
+        let (mut channel, mut peers) = test_display_channel().await;
+        let image = glz_1x2(0x1234, 5, 0, true, false, TWO_BLUES);
+        assert!(drawn_blues(&mut channel, &mut peers, &image)
+            .await
+            .is_some());
+        assert!(channel.image_cache.is_empty());
+        assert_eq!(channel.glz_dictionary.image_ids(), [5]);
+    }
+
+    #[tokio::test]
+    async fn neither_invalidating_pixmaps_nor_reset_touches_the_glz_dictionary() {
+        let mut list = 1u16.to_le_bytes().to_vec();
+        list.push(1); // a pixmap
+        list.extend_from_slice(&5u64.to_le_bytes());
+        for (msg_type, payload) in [
+            (display_server::INVALIDATE_LIST, &list[..]),
+            (display_server::INVAL_ALL_PIXMAPS, &[0]), // no channels to wait for
+            (display_server::RESET, &[]),
+        ] {
+            let (mut channel, mut peers) = test_display_channel().await;
+            // The same id in the cache and the dictionary.
+            let image = glz_1x2(5, 5, IMAGE_FLAGS_CACHE_ME, true, false, TWO_BLUES);
+            assert!(drawn_blues(&mut channel, &mut peers, &image)
+                .await
+                .is_some());
+            assert_eq!(channel.image_cache.len(), 1);
+            channel
+                .handle_message(msg_type, payload)
+                .await
+                .expect("the message must not error");
+
+            assert!(channel.image_cache.is_empty());
+            let copy = glz_1x2(6, 6, 0, true, false, &[0x40, 0, 1]);
+            let drawn = drawn_blues(&mut channel, &mut peers, &copy).await;
+            assert_eq!(drawn, Some([10, 20]), "message {msg_type}");
+        }
     }
 
     #[tokio::test]
