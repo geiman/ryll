@@ -23,6 +23,13 @@
 .DS_Store
 Thumbs.db
 
+# Per-PR review state written during a MERGE-TEMPLATE.md review. It is
+# worktree-local scratch that the template says must never be committed,
+# so ignore it rather than relying on nobody running "git add -A" in a
+# review worktree. The template it is copied from stays tracked.
+REVIEW-STATE*.md
+!REVIEW-STATE-TEMPLATE.md
+
 # Test images
 /testdata/
 

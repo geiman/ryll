@@ -122,6 +122,22 @@ echo 'fn helper() {}' > "$REPO/helper.rs"
 commit
 scan clean
 expect "clean branch passes" 0 "Scanning 1 commit(s)"
+# MERGE-TEMPLATE.md tells sub-agents this line is the range. Matched
+# wherever it appears rather than pinned to the first line: $OUT holds
+# stderr too, so an advice line from "git worktree add" would sit ahead
+# of it and fail this on a tree that is fine.
+RANGE_LINE="$(grep -m1 '^Scanning ' <<<"$OUT")"
+RANGE_RE='^Scanning 1 commit\(s\): .* \([0-9a-f]{12}\) \.\. .* \([0-9a-f]{12}\)$'
+if grep -qE "$RANGE_RE" <<<"$RANGE_LINE" \
+    && grep -qF "($(git -C "$REPO" rev-parse develop | cut -c1-12)) .. " <<<"$RANGE_LINE" \
+    && grep -qF "($(git -C "$REPO" rev-parse clean | cut -c1-12))" <<<"$RANGE_LINE"; then
+    green "PASS: range line has the documented shape"
+else
+    red "FAIL: range line does not match the shape MERGE-TEMPLATE.md documents"
+    # shellcheck disable=SC2001
+    sed 's/^/    | /' <<<"$OUT"
+    FAILURES=$((FAILURES + 1))
+fi
 
 # --- Nothing to scan is an error, not a pass.
 scan develop

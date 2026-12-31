@@ -141,6 +141,20 @@ PRs), list them here so future-you knows where to look.
 
 - **<worktree>** — <purpose, current state>
 
+## CI approval
+
+Record the moment CI was approved and what the approval
+rested on (see "Approving CI on a fork is a privileged act"
+and "If CI was approved before the branch was read" in
+MERGE-TEMPLATE.md):
+
+- **Approved at**: <timestamp>
+- **Wave 0 range**: <base-sha>...<head-sha>
+- **Wave 0 scanners run before approval**: <which>
+- **Control/build-path reading**: <what the changed-file
+  list showed, and whether the lint/build/test lanes ran the
+  branch's code>
+
 ## When CI returns
 
 Document the expected outcomes and what to do for each:

@@ -87,6 +87,9 @@ git -c core.hooksPath=/dev/null worktree add --quiet --detach "$WORK/base" "$BAS
 git -c core.hooksPath=/dev/null worktree add --quiet --detach "$WORK/pr" "$HEAD_SHA" \
     || die "cannot check out ${1}"
 
+# This line is a contract: MERGE-TEMPLATE.md tells sub-agents to copy its
+# range, and tools/test-wave0-scan.sh asserts its exact shape, so the
+# twelve-character abbreviation and the " .. " separator are not free to change.
 echo "Scanning ${COUNT} commit(s): ${BASE_REF} (${BASE:0:12}) .. ${1} (${HEAD_SHA:0:12})"
 
 # What a fork would edit to change what make or CI runs, or what a
