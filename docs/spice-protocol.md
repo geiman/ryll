@@ -142,7 +142,16 @@ sends pointer events:
 
 - **SERVER mode (1, "relative")** — the server expects
   `MOUSE_MOTION` messages with `(dx, dy)` deltas. Common
-  on minimal setups without a guest agent.
+  on minimal setups without a guest agent. While the server
+  has two bunches of pointer messages to acknowledge, deltas
+  are added up, and sent when a `MOUSE_MOTION_ACK` makes room
+  or before a button event; dropping them would leave the
+  pointer short of where the user moved it. spice-gtk does
+  this too, with two differences. It sends on every ack, where
+  ryll first checks that the ack made room, as clicks can have
+  filled the window beyond it. And at a button event it changes
+  the button state before it sends the motion, where ryll does
+  so after: the pointer moved before the button did.
 - **CLIENT mode (2, "absolute")** — the server expects
   `MOUSE_POSITION` messages with `(x, y)` in screen
   coordinates. Required for the cursor to track a
