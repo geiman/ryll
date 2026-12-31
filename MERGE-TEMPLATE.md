@@ -635,10 +635,15 @@ copy lives in shakenfist/development at
 
 Also update:
 
-- `docs/plans/index.md` — add a row to the Master plans
-  table.
-- `docs/plans/order.yml` — add the master plan (not the
-  phase files).
+- `docs/plans/index.md` — add a row to the **Standalone
+  plans** table, which is where every PR follow-up lives
+  (`PLAN-pr20-followup`, `PLAN-pr23-followup`,
+  `PLAN-pr739-followup`). A follow-up is not a master plan:
+  it has no phases, so it takes neither the status nor the
+  phase-count column.
+- `docs/plans/order.yml` — add the plan file itself. (The
+  "not the phase files" caveat is about master plans; a
+  follow-up has none.)
 
 Commit this plan file (with appropriate commit message per
 `~/.claude/CLAUDE.md` conventions) before the merge of the
