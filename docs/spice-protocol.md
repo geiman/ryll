@@ -807,8 +807,10 @@ The ones that are implemented, each checked against spice-common:
 - **`COPY_BITS` reads before it writes.** The source rectangle is
   copied to a scratch buffer, then written to the destination, which is
   what spice-html5's `getImageData`/`putImageData` does and is simpler
-  to get right than a direction-aware in-place copy. The scratch is
-  bounded by the wire rectangle, typically a console line. The wire
+  to get right than a direction-aware in-place copy. That holds across
+  the rectangles of a clip too: all are read before any is written, as
+  one's source may lie under another. The scratch holds only the pixels
+  that are copied, not those between the rectangles. The wire
   `src_pos` is a signed `int32` (as is `SpiceQMask.pos`), kept signed in
   the parser; `COPY_BITS` clamps negative source coordinates to zero
   instead of rejecting the draw, which a conforming QXL never sends.
