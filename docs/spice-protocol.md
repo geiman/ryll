@@ -790,9 +790,13 @@ The ones that are implemented, each checked against spice-common:
   `(0xffffff & val) != transparent_color`), so the alpha byte of either
   side is ignored; its deprecated `true_color` field is ignored without
   a warning because spice-gtk ignores it on 32-bpp surfaces and it
-  would warn on every op. `DRAW_ALPHA_BLEND` with `alpha == 0` returns
-  before decoding the image, as `canvas_draw_alpha_blend` does. Blending
-  is straight (non-premultiplied) alpha, which is what egui's
+  would warn on every op. `DRAW_ALPHA_BLEND` with `alpha == 0` draws
+  nothing, but an image that is to be cached, or is GLZ, is still decoded,
+  as `canvas_draw_alpha_blend` does through `canvas_touch_image`: the
+  server may name it later. spice-common also decodes one whose palette
+  is to be cached (`image_has_palette_to_cache`); ryll leaves that out, as
+  it has no palette cache and decodes no format with a palette. Blending is straight (non-premultiplied)
+  alpha, which is what egui's
   `ColorImage::from_rgba_unmultiplied` takes, so no conversion is needed
   at render time; each channel is rounded with `(s*a + 127) / 255`, which
   is within one of the exact value, and the written alpha is always 255.
