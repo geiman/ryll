@@ -53,11 +53,17 @@ in shakenfist/development at
   was not audited, not that it passed.
 <!-- shared-block-end -->
 
-The wave scripts do not read `AUDIT_RANGE` yet.
-`tools/audit/wave1.sh` and `tools/audit/wave2-mechanical.sh` take
-`AUDIT_BASE` and `AUDIT_HEAD`, and with neither set they audit
-`develop...HEAD`, against the local branch. Setting `AUDIT_RANGE`
-alone does not reach them: give them the two endpoints.
+`tools/audit/wave1.sh` and `tools/audit/wave2-mechanical.sh`
+read `AUDIT_RANGE` from the environment, through
+`tools/audit/audit-range.sh`, and take no arguments. Unset, it
+is `origin/develop...HEAD`. Set, it is one range or several
+separated by whitespace, and the checks of changes cover all of
+them and nothing that landed in between.
+
+The default branch is whichever one `origin` has, read from
+`refs/remotes/origin/HEAD`. A clone without that ref asks the
+remote each time, so it needs the network; run
+`git remote set-head origin -a` once to record it.
 
 **As a pre-push gate.** The classic use: an unpushed
 branch, about to become a PR. The range audited is
@@ -121,55 +127,44 @@ of the phase, or its `first..last` range, where a phase
 lands directly on the default branch instead. A single
 commit is only ever enough when it is a merge commit.
 
-Given those commits, build the combined patch in the
-session's scratchpad directory -- a per-session working
-directory outside the repository, so the patch is neither
-committed by accident nor left in a world-readable `/tmp`
--- and hand the judgment agents its path, rather than a
-revision range:
+Give the two scripts those merges, in the order they landed:
+
+```
+AUDIT_RANGE="$(tools/audit/audit-range.sh <merge-sha> [<merge-sha> ...])" || exit 1
+export AUDIT_RANGE
+```
+
+Keep those as two lines: `export` on the first would hide a
+failure. The script prints one range for each merge. It exits
+65 for a commit that is not a merge, one that did not land on
+`origin/develop`, or merges out of order, and 69 if it cannot
+find the default branch. For commits that landed without a
+merge, write `<first>^..<last>` by hand, overlapping no other
+range, or its lines are counted twice. Leave out a landing that
+changed nothing, which the scripts would refuse, and record
+that it was read and empty.
+
+**Do not replace the list with one span from the first merge
+to the last.** `PLAN-untrusted-value-sweep` landed as five
+merges, `f4526760` (PR #815) through `dfd6d0dd` (#922). Their
+union is 59 files and +15,227 / -1,121; the span
+`f4526760^1..dfd6d0dd` is 240 files and +51,190 / -12,384 --
+four times the diff, with 181 files of unrelated work in it.
+(Figures as of that plan's close; they are cited here only
+for the ratio.)
+
+The judgment agents get a patch rather than a range. Build it
+from the same merges in the session's scratchpad directory --
+a per-session working directory outside the repository, so the
+patch is neither committed by accident nor left in a
+world-readable `/tmp` -- and hand each agent its path, in
+place of the `git diff` in its brief:
 
 ```
 for m in <the phase merge commits>; do
     git diff "$m^1" "$m"
 done > <session scratchpad directory>/plan-audit.patch
 ```
-
-The two scripts want a range rather than a patch. Where the
-plan landed as a single merge, or as phases that all went
-through one branch, that range is the outer bounds and
-nothing further is needed:
-
-```
-AUDIT_BASE=<first phase merge>^1
-AUDIT_HEAD=<last phase merge>
-export AUDIT_BASE AUDIT_HEAD
-```
-
-Where a plan landed as several merges, anything unrelated
-that landed between the outer bounds falls inside them, and
-the two scripts want different things done about that.
-`wave2-mechanical.sh` reads only git and costs nothing to
-run repeatedly, so run it once per merge with the exact
-range, which deletes the filtering step rather than
-managing it:
-
-```
-AUDIT_BASE=<m>^1 AUDIT_HEAD=<m> tools/audit/wave2-mechanical.sh
-```
-
-`wave1.sh` cannot be run per merge -- it reads the tree it
-runs in, as described below -- so it gets the outer bounds,
-and the hits from its two range-scoped advisory checks are
-read as a superset and checked against the patch before any
-of them is acted on.
-
-What that is worth, on one plan: `PLAN-untrusted-value-sweep`
-landed as five merges, `f4526760` (PR #815) through
-`dfd6d0dd` (#922). Their union is 59 files and
-+15,227 / -1,121; the outer range `f4526760^1..dfd6d0dd` is
-240 files and +51,190 / -12,384 -- four times the diff, with
-181 files of unrelated work in it. (Figures as of that
-plan's close; they are cited here only for the ratio.)
 
 If the *Phase order* table records no commits — true of
 every plan written before this convention — reconstruct
@@ -188,58 +183,54 @@ touched the same paths as some other plan's work, which is
 the wrong question — the range wanted is what this plan
 did, not what else was going on.
 
-`tools/audit/wave1.sh` and `tools/audit/wave2-mechanical.sh`
-both honour `AUDIT_BASE` and `AUDIT_HEAD`, sharing the
-resolution logic in `tools/audit/audit-range.sh`. In a
-closing phase the management session gives each reviewer
-the patch in place of the `git diff` in its brief.
+Both scripts exit 6 before their first check if any range
+names something that is not a commit here, has its ends
+reversed, or changes nothing, or if the default branch cannot
+be found. The message says what to write instead. A lost
+object, which would otherwise read as nothing found, is exit 6
+too.
 
-Both scripts fail fast, with exit 6, when an *explicitly
-set* `AUDIT_BASE` or `AUDIT_HEAD` does not resolve, or when
-the range you asked for has an empty diff. An empty range
-is reported at the top of the run and again in the closing
-summary, because by then the first one has scrolled away.
+A default range that changes nothing means the branch has
+nothing on it, or has already landed. Wave 1 still runs the
+checks that read the whole tree, and then exits 6, because no
+commit was audited. Wave 2 has nothing to report on, and
+exits 6 at once.
 
-The commands below set `AUDIT_BASE` explicitly, so for
-both scripts an unresolvable `origin/develop` (no fetch
-yet, a remote not named `origin`, a shallow clone) or an
-empty range is exit 6. A script's own NOTE-and-skip
-behaviour applies only when both variables are left
-entirely unset: `wave1.sh` still exits 6 on an empty
-`develop...HEAD`, while `wave2-mechanical.sh` prints the
-warning and exits 0, because it reports findings as text
-rather than as a status.
-
-Exactly two of wave 1's checks read each file at
-`AUDIT_HEAD` rather than out of the working tree, and both
-are advisory: the long-line check and the `log_message`
-snapshot. The TODO / FIXME / HACK / XXX scan reads at
-`AUDIT_HEAD` as well, but it belongs to
-`wave2-mechanical.sh`, not to wave 1. Uncommitted edits are
-not audited by any of the three, so commit first.
-The checks that can fail wave 1 *on the code* read whatever
-is checked out instead: `pre-commit run --all-files`,
+Which files wave 1 reads depends on the check. The ones that
+can fail it *on the code* read whatever is checked out:
+`pre-commit run --all-files`,
 `./scripts/check-rust.sh check`, the Docker
 `cargo test --workspace` and the raw
 `println!` / `eprintln!` grep. Wave 1's pass/fail verdict is
-therefore about the tree it runs in, not about the audit
-range, and a failure in those stages is a regression on the
-default branch today rather than a defect in the audited
-work -- so run wave 1 from a worktree at the default branch
-tip. The two advisory checks do follow the range, so their
-hits are a separate question and have to be triaged against
-the audited files; when the `log_message` check cannot find
-its directory at `AUDIT_HEAD` at all that is exit 7, which
-says the audit has gone stale rather than that the code is
-wrong.
-`tools/audit/test-audit-range.sh` pins all of that against
-a scratch repository, and runs in CI beside shellcheck.
+therefore about the tree it runs in, not about the audited
+commits, and in a closing phase a failure in those stages is a
+regression on the default branch today rather than a defect in
+the audited work -- so run wave 1 from a worktree at the
+default branch tip.
+
+The two advisory checks of wave 1, and wave 2's
+TODO / FIXME / HACK / XXX scan, read files as of the last
+commit in the range instead. Uncommitted changes are not
+audited, and both scripts warn when there are some. With
+several ranges, that last commit also holds whatever landed
+between them. The long-line check and the TODO scan read the
+whole of each file the audited work touched, so check that a
+hit is the audited work's before acting on it. The
+`log_message` check reads the whole channels directory,
+whatever the work touched. When it cannot find that directory
+at all, that is exit 7, which says the audit has gone stale
+rather than that the code is wrong.
+
+`tools/audit/test-audit-range.sh` pins how a range is chosen
+and read, and `tools/audit/test-audit-waves.sh` what the two
+scripts do with it. Both use scratch repositories, and run in
+CI beside shellcheck.
 
 The wave 1b style checks have the same failure mode — a
 scan pointed at a directory that no longer exists prints
 exactly what a clean scan prints — and
 `tools/audit/test-wave1-style.sh` pins them the same way,
-against fixture sources with known answers. Both run as
+against fixture sources with known answers. All three run as
 pre-commit hooks on any change under `tools/audit/`.
 
 Three items in the management checklist at the end read
@@ -255,7 +246,7 @@ Run the consolidated script (one approval):
 
 ```
 git fetch origin develop
-AUDIT_BASE="${AUDIT_BASE:-origin/develop}" tools/audit/wave1.sh
+tools/audit/wave1.sh
 ```
 
 It performs (and exits non-zero on any failure):
@@ -266,7 +257,7 @@ It performs (and exits non-zero on any failure):
 - `cargo test --workspace` via Docker
 - mechanical style checks: no raw `println!`/`eprintln!`
   in non-test source, advisory long-line check on Rust
-  files in the audit range, advisory check for
+  files the range changed, advisory check for
   unguarded `logging::log_message` calls.
 
 Exit codes:
@@ -279,7 +270,7 @@ Exit codes:
 | 3    | cargo test failed                           |
 | 4    | raw `println!`/`eprintln!` found            |
 | 5    | could not `cd` to the repository root       |
-| 6    | audit range unusable, or empty by default   |
+| 6    | the audit range is bad, could not be read, or holds no commits, or the script was given an argument |
 | 7    | a style check could not find what it scans  |
 
 Code 7 is deliberately not 4.  Four means the code under
@@ -290,9 +281,9 @@ otherwise reports success, which is how wave 1's only
 fatal style check came to miss 46% of the workspace for
 months without anyone noticing.
 
-`wave2-mechanical.sh` shares codes 5 and 6 and otherwise
-exits 0; it reports findings as text rather than as a
-status.
+`wave2-mechanical.sh` shares codes 5 and 6, an empty default
+range included, and otherwise exits 0; it reports findings as
+text rather than as a status.
 
 If wave 1 fails, fix the cause and re-run before
 spending on wave 2.
@@ -356,10 +347,10 @@ say "Style checks passed."
 Only run wave 2 after wave 1 passes.
 
 Start with the consolidated mechanical script (one
-approval):
+approval), with the same `AUDIT_RANGE` as wave 1:
 
 ```
-AUDIT_BASE="${AUDIT_BASE:-origin/develop}" tools/audit/wave2-mechanical.sh
+tools/audit/wave2-mechanical.sh
 ```
 
 It reports (does not block; never exits non-zero on
