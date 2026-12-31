@@ -700,10 +700,6 @@
       "author": "mikal"
     },
     {
-      "path": "shakenfist-spice-compression/src/glz.rs",
-      "author": "mikal"
-    },
-    {
       "path": "shakenfist-spice-protocol/src/messages/common.rs",
       "author": "mikal"
     },
@@ -976,14 +972,6 @@
       "author": "mikal"
     },
     {
-      "path": "docs/design-decisions.md",
-      "author": "mikal"
-    },
-    {
-      "path": "docs/troubleshooting.md",
-      "author": "mikal"
-    },
-    {
       "path": "shakenfist-spice-rdp/README.md",
       "author": "mikal"
     },
@@ -1016,10 +1004,6 @@
       "author": "mikal"
     },
     {
-      "path": "shakenfist-spice-compression/src/lib.rs",
-      "author": "mikal"
-    },
-    {
       "path": "shakenfist-spice-webrtc/tests/loopback.rs",
       "author": "mikal"
     },
@@ -1041,10 +1025,6 @@
     },
     {
       "path": "shakenfist-spice-renderer/src/encoder/task.rs",
-      "author": "mikal"
-    },
-    {
-      "path": "shakenfist-spice-compression/README.md",
       "author": "mikal"
     },
     {
@@ -1105,10 +1085,6 @@
     },
     {
       "path": "shakenfist-spice-compression/src/lz.rs",
-      "author": "mikal"
-    },
-    {
-      "path": "shakenfist-spice-compression/src",
       "author": "mikal"
     },
     {
@@ -1269,10 +1245,6 @@
     },
     {
       "path": "docs/multi-mode-parity.md",
-      "author": "mikal"
-    },
-    {
-      "path": "docs/rendering-pipeline.md",
       "author": "mikal"
     },
     {

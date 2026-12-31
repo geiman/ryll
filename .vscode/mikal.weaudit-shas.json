@@ -105,10 +105,6 @@
       "sha": "89aee762166c425289225917a301e978142723bb",
       "date": "2026-12-13"
     },
-    "docs/design-decisions.md": {
-      "sha": "864f37a87c4f8e722fb0b19ac7c58530ecf2c417",
-      "date": "2026-12-13"
-    },
     "docs/development-macos.md": {
       "sha": "9c73a23c9efb5174a2045210cdd42f85905b315a",
       "date": "2026-11-29"
@@ -165,17 +161,9 @@
       "sha": "fa608506e2ac4ecdcbaf8d4666afc15f82860ca9",
       "date": "2026-12-18"
     },
-    "docs/rendering-pipeline.md": {
-      "sha": "edd6b182b724fd9b37cbd7fdea5ca8e8b5be0f7f",
-      "date": "2026-12-18"
-    },
     "docs/session-lifecycle.md": {
       "sha": "60ebe90fb4c0c3a2a08067f08241eae294b0d706",
       "date": "2026-12-09"
-    },
-    "docs/troubleshooting.md": {
-      "sha": "3898ad2ac6cc5e25c71b1edabf9ac9f24b8a223a",
-      "date": "2026-12-13"
     },
     "docs/web-frontend.md": {
       "sha": "679d6399bb650f3e9f6dcfa9ef558997b446099c",
@@ -485,10 +473,6 @@
       "sha": "4a73ffa06f401e4f7a7a1b88e11d3370ef096bad",
       "date": "2026-12-21"
     },
-    "shakenfist-spice-compression/README.md": {
-      "sha": "e8da214c85ed5a5ed823fefb9ff73a194c361c13",
-      "date": "2026-12-13"
-    },
     "shakenfist-spice-compression/examples/glz_references.rs": {
       "sha": "1ab3cf0aab2be244054a90c20328004b2abfa84b",
       "date": "2026-11-22"
@@ -509,17 +493,9 @@
       "sha": "47fc1b1ac662abb43059dce97cc7d8d22f16a3ad",
       "date": "2026-11-04"
     },
-    "shakenfist-spice-compression/src/glz.rs": {
-      "sha": "e4237e7c8e2228a07b012f3e96b83d71aa2c01c9",
-      "date": "2026-12-10"
-    },
     "shakenfist-spice-compression/src/jpeg.rs": {
       "sha": "33b78a2078a84f3eb616f7934f61ffe1de41d5b0",
       "date": "2026-12-10"
-    },
-    "shakenfist-spice-compression/src/lib.rs": {
-      "sha": "8b3c4a6c4820b8178c528166bb33d0a38435bddf",
-      "date": "2026-12-13"
     },
     "shakenfist-spice-compression/src/limits.rs": {
       "sha": "511bad0854b2df5f385083b391724790adccc406",
