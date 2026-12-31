@@ -389,6 +389,8 @@ Look at:
   messages in the diff.
 <!-- shared-block-end -->
 
+Also look at, in this repository:
+
 - Any newly added files whose purpose is unclear.
 
 <!-- shared-block: merge-process-injection-reporting v1 -->
@@ -539,7 +541,9 @@ blocking (audibly/visibly wrong behaviour) or advisory
 
 **Brief for sub-agent:**
 
-Same brief as PUSH-AUDIT.md section 1b, but applied to
+Same brief as PUSH-AUDIT.md section 1b, over
+`<base-sha>...<head-sha>` (the range Wave 0 printed), ignoring
+that section's `${AUDIT_RANGE}` fallback, but applied to
 external code. Report a short list of violations.
 
 ### 2c. Test coverage
@@ -552,7 +556,9 @@ external code. Report a short list of violations.
 
 **Brief for sub-agent:**
 
-Same brief as PUSH-AUDIT.md section 2b. External
+Same brief as PUSH-AUDIT.md section 2b, over
+`<base-sha>...<head-sha>` (the range Wave 0 printed), ignoring
+that section's `${AUDIT_RANGE}` fallback. External
 contributors may not know our test conventions —
 explicitly note any new public functions or channel
 handlers that ship without tests.
@@ -567,7 +573,9 @@ handlers that ship without tests.
 
 **Brief for sub-agent:**
 
-Same brief as PUSH-AUDIT.md section 2c. For external
+Same brief as PUSH-AUDIT.md section 2c, over
+`<base-sha>...<head-sha>` (the range Wave 0 printed), ignoring
+that section's `${AUDIT_RANGE}` fallback. For external
 PRs, note specifically whether `ARCHITECTURE.md`,
 `README.md`, `AGENTS.md`, or any `docs/` content needs
 updating — external contributors rarely update these, so
@@ -687,13 +695,13 @@ on `pull_request_target`.
 
 Of the 21 fork-reachable jobs in `.github/fork-exposure.json`,
 four check nothing out, two read the branch as data, and
-fifteen run its code. `ci.yml`'s `gitleaks` is the only one
-of those that both reads the branch and carries no fork
-guard, which is why it is the only lane that reads a fork's code
-at all; the gates and `check_paths` run too, but check
+fifteen run its code. Of the two that read the branch as
+data, `ci.yml`'s `gitleaks` is the only one carrying no fork
+guard, which is why it is the only lane that reads a fork's
+content at all; the gates and `check_paths` run too, but check
 nothing out. It swaps the base branch's `.gitleaks.toml`
 and `.gitleaksignore` in before scanning, so it passes
-condition 2. `mermaid-lint.yml` reads the branch as data too
+condition 2 (see below). `mermaid-lint.yml` reads the branch as data too
 but fails condition 2 and stays fork-guarded: it reads
 `tools/mermaid-lint-exclude` from the branch, so a fork can
 exclude its own diagrams from the lint.
@@ -768,14 +776,20 @@ includes the fork's edits to it -- that is what approval
 gates, and it is why a lane on that trigger would buy
 nothing. `pull_request_target` runs the *base* branch's
 definition, so the fork cannot edit the lane that judges it,
-and it is safe only while no step checks out or runs the
-fork's commit.
+and it is safe only while every step treats the
+fork's commit as data -- checking it out is fine, running
+anything from it is not.
 
 Note that `tools/check-fork-guards.py` fails any workflow
 triggered by `pull_request_target` today, because the guard
 expression does not cover that event; adding such a lane
 means extending that check, and the scope note in
-`docs/ci.md`, in the same change.
+`docs/ci.md`, in the same change. For `gitleaks` it also means
+rewriting the job's `github.event_name == 'pull_request'`
+conditions (base-config swap, merge-ref check, commit-range
+scan) and its `HEAD^1` base references, which all assume the
+merge ref a `pull_request` event gives; today it would read
+the fork's own `.gitleaks.toml` and scan the wrong range.
 
 ### If CI was approved before the branch was read
 
@@ -852,6 +866,8 @@ moments where it must be updated:
 - **After any action on the PR** -- pre-merge fixes pushed,
   PR comments posted, force-pushes, etc.
 <!-- shared-block-end -->
+
+Also in this repository:
 
 - **After CI is approved**, with what the exposure assessment
   was at the time, and **after CI returns**, pass or fail,

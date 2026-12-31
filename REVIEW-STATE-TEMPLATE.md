@@ -144,8 +144,9 @@ PRs), list them here so future-you knows where to look.
 ## CI approval
 
 Record the moment CI was approved and what the approval
-rested on (see "If CI was approved before the branch was
-read" in MERGE-TEMPLATE.md):
+rested on (see "Approving CI on a fork is a privileged act"
+and "If CI was approved before the branch was read" in
+MERGE-TEMPLATE.md):
 
 - **Approved at**: <timestamp>
 - **Wave 0 range**: <base-sha>...<head-sha>
