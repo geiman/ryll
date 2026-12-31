@@ -215,21 +215,47 @@ Scanning 5 commit(s): origin/develop (0123456789ab) .. pr995-review (cdef0123456
 
 **That line is the range, and it is what every sub-agent
 brief below is given.** Copy the two SHAs into each brief, or
-write the patch out once with
-`PATCH=$(mktemp /tmp/pr<NN>-XXXXXX); git diff <base-sha>...<head-sha> > "$PATCH"`
-and hand the sub-agents the file. A patch carries no commit
-messages, so the prompt-injection brief (which reads them) is
-also given `git log -p --cc --format=fuller <base-sha>..<head-sha>`
-or the SHAs. The two SHAs are the range
-endpoints: the printed `..` is the form the history scans
-use, while a diff over them is written with three dots
-(merge base to head), as `wave0-scan.sh` does for
-`git diff --stat`. No sub-agent is to work the
-range out for itself: `develop...HEAD` resolves against
-whatever was last fetched, so a stale `develop` pushes the
-merge base back and silently adds other people's commits, as
-does a branch that merged a newer `develop`; a review checkout
-the contributor has since pushed past silently narrows it.
+write the patch out once and hand the sub-agents the file:
+
+```sh
+PATCH=$(mktemp /tmp/pr<NN>-XXXXXX)
+git diff --text --no-textconv --no-ext-diff \
+    <base-sha>...<head-sha> > "$PATCH"
+```
+
+A patch carries no commit messages, so the prompt-injection
+brief (which reads them) is given the SHAs or:
+
+```sh
+git log -p --cc --text --no-textconv --no-ext-diff \
+    --format=fuller <base-sha>..<head-sha>
+```
+
+Those three flags are not optional, and they belong on every
+diff or log read in a review worktree -- including the
+commands in the PUSH-AUDIT.md sections the Wave 2 briefs
+reuse, which are written for our own branches. The worktree
+holds the contributor's tree, so their `.gitattributes` is in
+effect: without the flags a file marked `-diff`, or one
+holding a NUL byte, prints as `Binary files differ`, and no
+sub-agent reads a line of it. That is the attack
+`tools/test-wave0-scan.sh` plants as its `attributes` and
+`nul-byte` cases, and why `tools/wave0-scan.sh` passes the
+flags itself; the scanner table below explains it.
+
+The two SHAs are the range endpoints: the printed `..` is the
+form the history scans use, while a diff over them is written
+with three dots (merge base to head), as `wave0-scan.sh` does
+for `git diff --stat`. No sub-agent is to work the range out
+for itself, which is the `audit-range-rule` block's
+last-but-one bullet in PUSH-AUDIT.md: `develop...HEAD`
+resolves against whatever was last fetched, so a stale
+`develop` pushes the merge base back and silently adds other
+people's commits, as does a branch that merged a newer
+`develop`; a review checkout the contributor has since pushed
+past silently narrows it. Each brief below names the range
+for that reason, and the `${AUDIT_RANGE}` fallback of any
+PUSH-AUDIT.md section it reuses does not apply.
 
 | Check | Tool | Looks for |
 |-------|------|-----------|
@@ -456,11 +482,9 @@ what the feature needs.
 
 Security review of the diff over `<base-sha>...<head-sha>`
 (the range Wave 0 printed; the management session fills
-these in). Same brief as PUSH-AUDIT.md section 2d, but
-ignore its `${AUDIT_RANGE}` fallback, which resolves against
-the local branch. Added lens: this code came from an
-external contributor, so assume less context than our own
-code.
+these in). Same brief as PUSH-AUDIT.md section 2d, over that
+range. Added lens: this code came from an external
+contributor, so assume less context than our own code.
 
 Check for:
 
@@ -544,10 +568,10 @@ blocking (audibly/visibly wrong behaviour) or advisory
 
 **Brief for sub-agent:**
 
-Same brief as PUSH-AUDIT.md's "Style conformance" judgment portion, over
-`<base-sha>...<head-sha>` (the range Wave 0 printed), ignoring
-that section's `${AUDIT_RANGE}` fallback, but applied to
-external code. Report a short list of violations.
+Same brief as PUSH-AUDIT.md's "Style conformance" judgment
+portion, over `<base-sha>...<head-sha>` (the range Wave 0
+printed), but applied to external code. Report a short list
+of violations.
 
 ### 2c. Test coverage
 
@@ -560,8 +584,7 @@ external code. Report a short list of violations.
 **Brief for sub-agent:**
 
 Same brief as PUSH-AUDIT.md section 2b, over
-`<base-sha>...<head-sha>` (the range Wave 0 printed), ignoring
-that section's `${AUDIT_RANGE}` fallback. External
+`<base-sha>...<head-sha>` (the range Wave 0 printed). External
 contributors may not know our test conventions —
 explicitly note any new public functions or channel
 handlers that ship without tests.
@@ -577,8 +600,7 @@ handlers that ship without tests.
 **Brief for sub-agent:**
 
 Same brief as PUSH-AUDIT.md section 2c, over
-`<base-sha>...<head-sha>` (the range Wave 0 printed), ignoring
-that section's `${AUDIT_RANGE}` fallback. For external
+`<base-sha>...<head-sha>` (the range Wave 0 printed). For external
 PRs, note specifically whether `ARCHITECTURE.md`,
 `README.md`, `AGENTS.md`, or any `docs/` content needs
 updating — external contributors rarely update these, so
@@ -708,9 +730,12 @@ fifteen run its code. Of the two that read the branch as
 data, `ci.yml`'s `gitleaks` is the only one carrying no fork
 guard, which is why it is the only lane that reads a fork's
 content at all; the gates and `check_paths` run too, but check
-nothing out. On a `pull_request` event it swaps the base
-branch's `.gitleaks.toml` and `.gitleaksignore` in before
-scanning, so it passes condition 2 (see below). `mermaid-lint.yml` reads the branch as data too
+nothing out. On a fork's `pull_request` event it swaps the
+base branch's `.gitleaks.toml` and `.gitleaksignore` in
+before scanning, so it passes condition 2 (see below);
+same-repository pull requests keep their own, so a false
+positive can still be ignored in the pull request that adds
+the line. `mermaid-lint.yml` reads the branch as data too
 but fails condition 2 and stays fork-guarded: it reads
 `tools/mermaid-lint-exclude` from the branch, so a fork can
 exclude its own diagrams from the lint.
@@ -719,9 +744,10 @@ Note what the allowlist in `tools/check-fork-guards.py` does
 and does not say. Its seven entries are jobs that need no
 *per-job guard* (`can_merge` runs only on `merge_group` and
 `automated_reviewer` is guarded in the called workflow, which
-is why `docs/ci.md` counts five fork-reachable unguarded jobs); they are not jobs that run without
-approval. Nothing here runs on a fork without approval,
-because the contributor-approval policy is
+is why `docs/ci.md` counts five fork-reachable unguarded
+jobs); they are not jobs that run without approval. Nothing
+here runs on a fork without approval, because the
+contributor-approval policy is
 `all_external_contributors` and holds every run at
 `action_required` whatever any one job's shape is. The
 rubric below is what a lane would have to satisfy for that
@@ -771,10 +797,14 @@ only that the wording is present for a reader to apply.
 
 Every scanner in Wave 0 was built to these four conditions,
 which is why Wave 0 is the natural content of such a lane.
-On a `pull_request` event `gitleaks` meets condition 2 because the job swaps the base
-branch's `.gitleaks.toml` and `.gitleaksignore` in before
-scanning, and condition 3 because it reads the tree and
-history through a textconv and executes none of it.
+On a fork's `pull_request` event `gitleaks` meets condition 2
+because the job swaps the base branch's `.gitleaks.toml` and
+`.gitleaksignore` in before scanning, and condition 3 because
+it executes none of what it reads. Both the swap and the
+textconv that forces the patch to be read as text are gated
+on the head repository differing from this one; the textconv
+covers the commit-range scan, which is the scan this rubric
+is about, and not the whole-history scan after it.
 `make lint` and `make test` fail condition 1 outright: make's
 recipes run on the host and `make lint` builds the branch's
 `.devcontainer/Dockerfile` first, so no amount of
@@ -825,8 +855,8 @@ actually ran and what it could have reached:
    `Makefile`, `.devcontainer/`, `.cargo/` or `build.rs`
    files. On every lane that ran `make lint`, `make test`,
    `make release` or CodeQL autobuild, the branch's own Rust
-   sources and test code executed too (condition 3 of the
-   rubric), so read the whole diff for those lanes. The `vm`
+   sources and test code executed too -- they fail condition 3
+   of the rubric -- so read the whole diff for those lanes. The `vm`
    runners hold the CI mesh's SSH key and `sfcbr`
    credentials, so treat a hit there as a credential
    exposure and not just a build question.
