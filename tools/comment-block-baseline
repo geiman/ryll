@@ -52,11 +52,7 @@
 84 43 shakenfist-spice-webrtc/src/bridge.rs
 18 18 shakenfist-spice-webrtc/src/test_client.rs
 85 24 shakenfist-spice-webrtc/tests/loopback.rs
-36 36 tools/audit/audit-range.sh
-20 20 tools/audit/test-wave1-style.sh
 24 24 tools/audit/wave1-checks.sh
-75 38 tools/audit/wave1.sh
-20 20 tools/audit/wave2-mechanical.sh
 18 18 tools/build-ryll-wheel-in-container.sh
 20 20 tools/build-ryll-wheel.sh
 19 19 tools/check-fork-guards.py

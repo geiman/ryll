@@ -615,11 +615,14 @@ jobs:
       - name: Test the lockfile version checker
         run: python3 -I tools/test-check-lockfile-versions.py
 
-      # The audit range is the one part of the audit scripts whose
-      # failure mode is silence, so its guards are pinned by a scratch-
-      # repo smoke test. Pure git plumbing, about a second, no Docker.
+      # An audit that reads the wrong commits, or none, looks exactly
+      # like a clean one. Both tests build repositories of their own, so
+      # they need no Docker and no history in this checkout.
       - name: Test the audit range helper
         run: ./tools/audit/test-audit-range.sh
+
+      - name: Test the audit wave scripts
+        run: ./tools/audit/test-audit-waves.sh
 
       # And the nightly fuzz reporter, for the same reason: it is the
       # only notification fuzz.yml has, and a reporter that has

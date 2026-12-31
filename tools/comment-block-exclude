@@ -13,6 +13,8 @@ ryll/src/web/assets/sfui/
 # is this repository's own again and belongs in the baseline.
 .github/workflows/mermaid-lint.yml
 .github/workflows/prune-reviews.yml
+tools/audit/audit-range.sh
+tools/audit/test-audit-range.sh
 tools/ci-prune-reviews.sh
 tools/mermaid-lint.sh
 tools/review-tracking.sh

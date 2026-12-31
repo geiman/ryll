@@ -56,6 +56,15 @@ repos:
         pass_filenames: false
         files: ^tools/audit/
 
+      # An audit that reads the wrong commits, or none, looks like a clean
+      # one. Stubs pre-commit, docker and check-rust.sh; no network.
+      - id: audit-waves-test
+        name: audit wave scripts smoke test
+        entry: ./tools/audit/test-audit-waves.sh
+        language: script
+        pass_filenames: false
+        files: ^tools/audit/
+
       # The publish script cannot be tried for real: a release
       # publishes once, and the failure the resume covers only shows
       # up during one. Stubs cargo and curl; no network.
