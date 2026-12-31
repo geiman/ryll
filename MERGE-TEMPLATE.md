@@ -216,8 +216,11 @@ Scanning 5 commit(s): origin/develop (0123456789ab) .. pr995-review (cdef0123456
 **That line is the range, and it is what every sub-agent
 brief below is given.** Copy the two SHAs into each brief, or
 write the patch out once with
-`PATCH=$(mktemp /tmp/pr<NN>-XXXXXX.patch); git diff <base-sha>...<head-sha> > "$PATCH"`
-and hand the sub-agents the file. The two SHAs are the range
+`PATCH=$(mktemp /tmp/pr<NN>-XXXXXX); git diff <base-sha>...<head-sha> > "$PATCH"`
+and hand the sub-agents the file. A patch carries no commit
+messages, so the prompt-injection brief (which reads them) is
+also given `git log -p --cc --format=fuller <base-sha>..<head-sha>`
+or the SHAs. The two SHAs are the range
 endpoints: the printed `..` is the form the history scans
 use, while a diff over them is written with three dots
 (merge base to head), as `wave0-scan.sh` does for
@@ -541,7 +544,7 @@ blocking (audibly/visibly wrong behaviour) or advisory
 
 **Brief for sub-agent:**
 
-Same brief as PUSH-AUDIT.md section 1b, over
+Same brief as PUSH-AUDIT.md's "Style conformance" judgment portion, over
 `<base-sha>...<head-sha>` (the range Wave 0 printed), ignoring
 that section's `${AUDIT_RANGE}` fallback, but applied to
 external code. Report a short list of violations.
@@ -690,8 +693,9 @@ build failure the smoke tier never got to report.
 
 On today's `pull_request` trigger no lane satisfies
 condition 1, because GitHub runs the merge ref's workflow
-definition. Only one lane would satisfy the rubric if it ran
-on `pull_request_target`.
+definition. Only `gitleaks` could be made to satisfy the rubric
+on `pull_request_target`, and only after the `pull_request`-gated
+steps described at the end of this section are rewritten.
 
 Of the 21 fork-reachable jobs in `.github/fork-exposure.json`,
 four check nothing out, two read the branch as data, and
@@ -699,16 +703,18 @@ fifteen run its code. Of the two that read the branch as
 data, `ci.yml`'s `gitleaks` is the only one carrying no fork
 guard, which is why it is the only lane that reads a fork's
 content at all; the gates and `check_paths` run too, but check
-nothing out. It swaps the base branch's `.gitleaks.toml`
-and `.gitleaksignore` in before scanning, so it passes
-condition 2 (see below). `mermaid-lint.yml` reads the branch as data too
+nothing out. On a `pull_request` event it swaps the base
+branch's `.gitleaks.toml` and `.gitleaksignore` in before
+scanning, so it passes condition 2 (see below). `mermaid-lint.yml` reads the branch as data too
 but fails condition 2 and stays fork-guarded: it reads
 `tools/mermaid-lint-exclude` from the branch, so a fork can
 exclude its own diagrams from the lint.
 
 Note what the allowlist in `tools/check-fork-guards.py` does
 and does not say. Its seven entries are jobs that need no
-*per-job guard*; they are not jobs that run without
+*per-job guard* (`can_merge` runs only on `merge_group` and
+`automated_reviewer` is guarded in the called workflow, which
+is why `docs/ci.md` counts five fork-reachable unguarded jobs); they are not jobs that run without
 approval. Nothing here runs on a fork without approval,
 because the contributor-approval policy is
 `all_external_contributors` and holds every run at
@@ -760,7 +766,7 @@ only that the wording is present for a reader to apply.
 
 Every scanner in Wave 0 was built to these four conditions,
 which is why Wave 0 is the natural content of such a lane.
-`gitleaks` meets condition 2 because the job swaps the base
+On a `pull_request` event `gitleaks` meets condition 2 because the job swaps the base
 branch's `.gitleaks.toml` and `.gitleaksignore` in before
 scanning, and condition 3 because it reads the tree and
 history through a textconv and executes none of it.
@@ -823,6 +829,12 @@ actually ran and what it could have reached:
    skipped, and running it late is better than not running
    it; it also establishes for the record what the branch
    contained.
+5. Contain. If the branch could have run anything on the `vm`
+   pool, treat `/srv/github/id_ci` and `~/.shakenfist` as
+   exposed and tell the fleet operator. No rotation runbook
+   is documented yet, so say that plainly rather than
+   improvising one. Write the assessment down in
+   REVIEW-STATE.md's "CI approval" section.
 
 Cancelling a run that is already most of the way through a
 clean branch buys very little. Cancelling one on a branch
