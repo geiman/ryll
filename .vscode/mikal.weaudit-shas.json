@@ -73,10 +73,6 @@
       "sha": "1f53f681ae0be57f075ddf35696097b2771a9b0e",
       "date": "2026-11-08"
     },
-    ".pre-commit-config.yaml": {
-      "sha": "518771c89b188ed4d21b20f6381b88fdbbc5fa3a",
-      "date": "2026-12-29"
-    },
     "Cargo.toml": {
       "sha": "4669b137c77fd6dc1770617898185852645f6d80",
       "date": "2026-12-22"
@@ -116,10 +112,6 @@
     "docs/development-macos.md": {
       "sha": "9c73a23c9efb5174a2045210cdd42f85905b315a",
       "date": "2026-11-29"
-    },
-    "docs/development.md": {
-      "sha": "a5e91c5aff045c0b03d1bb5ed46fb19f58258fca",
-      "date": "2026-12-29"
     },
     "docs/device-redirection.md": {
       "sha": "afde9f71912318dee6cc6adaac5f4dd7812182d3",
@@ -1101,24 +1093,8 @@
       "sha": "902cb409d633398bdcab77a02ad575139e7b2e78",
       "date": "2026-09-23"
     },
-    "tools/audit/test-audit-range.sh": {
-      "sha": "7d2cb5ffd61d2d11b53e82925aaf2590350b2a5e",
-      "date": "2026-09-23"
-    },
-    "tools/audit/test-wave1-style.sh": {
-      "sha": "aef10ab8969fe84d2d56382ea93fe0eb2b63537b",
-      "date": "2026-09-23"
-    },
     "tools/audit/wave1-checks.sh": {
       "sha": "dfa3aeb60c51dd096dca0eff78eb85eafc59f3e2",
-      "date": "2026-09-23"
-    },
-    "tools/audit/wave1.sh": {
-      "sha": "b4d4188cf37905280464d275fccbe8b955da5c83",
-      "date": "2026-09-23"
-    },
-    "tools/audit/wave2-mechanical.sh": {
-      "sha": "8cc1a09f25583a31081118cb43781e428b4f2989",
       "date": "2026-09-23"
     },
     "tools/browser-offer-probe.py": {

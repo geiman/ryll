@@ -216,23 +216,7 @@
       "author": "mikal"
     },
     {
-      "path": "tools/audit/test-audit-range.sh",
-      "author": "mikal"
-    },
-    {
-      "path": "tools/audit/test-wave1-style.sh",
-      "author": "mikal"
-    },
-    {
       "path": "tools/audit/wave1-checks.sh",
-      "author": "mikal"
-    },
-    {
-      "path": "tools/audit/wave1.sh",
-      "author": "mikal"
-    },
-    {
-      "path": "tools/audit/wave2-mechanical.sh",
       "author": "mikal"
     },
     {
@@ -1533,14 +1517,6 @@
     },
     {
       "path": "shakenfist-spice-renderer",
-      "author": "mikal"
-    },
-    {
-      "path": ".pre-commit-config.yaml",
-      "author": "mikal"
-    },
-    {
-      "path": "docs/development.md",
       "author": "mikal"
     },
     {
