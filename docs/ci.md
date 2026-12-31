@@ -250,6 +250,10 @@ down. Its scope is the `pull_request` workflows, the same as
 `pr-bot-trigger` as described above. It is a statement, not a check:
 nothing compares an entry against its job, so adding a job means
 writing its entry, and changing what a job does means rewriting one.
+The maintainer-side rubric for a fork-safe lane, and the runbook for
+a fork's CI approved before its branch was read, are in
+`MERGE-TEMPLATE.md` ("What a fork-safe lane may and may not do" and
+"If CI was approved before the branch was read").
 The five fork-reachable jobs that carry no guard — `check_paths` in
 both workflows, `gitleaks`, and `Can see status` and `Can enqueue` —
 carry an `audit-ok: fork-guards` comment immediately above their

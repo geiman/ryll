@@ -76,10 +76,11 @@ Two notes are specific to this repository:
   after merging PR 23.
 - Principle 1's guard is mostly the approval click. Every
   runner here is self-hosted, the Actions
-  contributor-approval policy is `all_external_contributors`,
-  and of the 21 fork-reachable jobs in
-  `.github/fork-exposure.json` fifteen run the branch's own
-  code. Step 7 is the control, not a formality.
+  contributor-approval policy is `all_external_contributors`
+  (checked by hand, see the fork posture section of
+  `docs/ci.md`), and most fork-reachable jobs run the
+  branch's own code (see "What a fork-safe lane may and may
+  not do"). Step 7 is the control, not a formality.
 
 ## Process overview
 
@@ -215,7 +216,11 @@ Scanning 5 commit(s): origin/develop (0123456789ab) .. pr995-review (cdef0123456
 brief below is given.** Copy the two SHAs into each brief, or
 write the patch out once with
 `PATCH=$(mktemp /tmp/pr<NN>-XXXXXX.patch); git diff <base-sha>...<head-sha> > "$PATCH"`
-and hand the sub-agents the file. None of them is to work the
+and hand the sub-agents the file. The two SHAs are the range
+endpoints: the printed `..` is the form the history scans
+use, while a diff over them is written with three dots
+(merge base to head), as `wave0-scan.sh` does for
+`git diff --stat`. None of them is to work the
 range out for itself: `develop...HEAD` resolves against
 whatever was last fetched, so a stale `develop` pushes the
 merge base back and silently adds other people's commits, as
@@ -444,7 +449,10 @@ what the feature needs.
 
 Security review of the diff, over the range Wave 0 resolved.
 This is the same brief as PUSH-AUDIT.md section 2d,
-with the added lens of "this code came from an external
+except that where that section gives
+`${AUDIT_RANGE:-origin/develop...HEAD}` the merge process
+overrides it with the range Wave 0 resolved, so do not pick
+the self-resolved fallback back up. It carries the added lens of "this code came from an external
 contributor, so assume less context than our own code".
 
 Check for:
@@ -669,18 +677,22 @@ build failure the smoke tier never got to report.
 
 ### What a fork-safe lane may and may not do
 
-ryll has exactly one lane whose shape would satisfy the
-rubric if it ran on `pull_request_target`. On today's
-`pull_request` trigger none satisfies condition 1, because
-GitHub runs the merge ref's workflow definition. Of the 21 fork-reachable jobs in
-`.github/fork-exposure.json`, four check nothing out, two
-read the branch as data, and fifteen run its code.
-`ci.yml`'s `gitleaks` is the only one of those that both
-reads the branch and carries no fork guard, which is why it
-is the one lane a fork's pull request actually runs.
-`mermaid-lint.yml` reads the branch as data too, but fails
-condition 1 for the same reason and stays fork-guarded: a fork
-can edit the workflow that invokes it.
+On today's `pull_request` trigger no lane satisfies
+condition 1, because GitHub runs the merge ref's workflow
+definition. Only one lane would satisfy the rubric if it ran
+on `pull_request_target`.
+
+Of the 21 fork-reachable jobs in `.github/fork-exposure.json`,
+four check nothing out, two read the branch as data, and
+fifteen run its code. `ci.yml`'s `gitleaks` is the only one
+of those that both reads the branch and carries no fork
+guard, which is why it is the one lane a fork's pull request
+actually runs. It swaps the base branch's `.gitleaks.toml`
+and `.gitleaksignore` in before scanning, so it passes
+condition 2. `mermaid-lint.yml` reads the branch as data too
+but fails condition 2 and stays fork-guarded: it reads
+`tools/mermaid-lint-exclude` from the branch, so a fork can
+exclude its own diagrams from the lint.
 
 Note what the allowlist in `tools/check-fork-guards.py` does
 and does not say. Its seven entries are jobs that need no
@@ -764,9 +776,11 @@ actually ran and what it could have reached:
 
 1. `gh pr diff <NN>` and check the changed-file list against
    Wave 0's `CONTROL_PATHS` and `BUILD_PATHS`. If the branch
-   touched none of them, it chose nothing about what CI did
-   with it, and the exposure is bounded by our own fixed
-   configuration.
+   touched none of them, it did not choose what CI ran. That
+   is not the same as CI having run none of the branch's
+   code: the lint, build and test lanes compile and run its
+   Rust sources and `#[test]` functions whatever files it
+   touched, so a clean list does not bound the exposure.
 2. `gh pr checks <NN>` for which jobs actually started.
    `check_paths` gates most of the smoke tier, so a lane its
    path filter never triggered did not run whatever its shape
@@ -774,8 +788,12 @@ actually ran and what it could have reached:
 3. Read any new or changed file that CI executes. On the `vm`
    runners that means anything reachable from the branch's
    `Makefile`, `.devcontainer/`, `.cargo/` or `build.rs`
-   files -- those runners hold the CI mesh's SSH key and
-   `sfcbr` credentials, so treat a hit there as a credential
+   files. On every lane that ran `make lint`, `make test`,
+   `make release` or CodeQL autobuild, the branch's own Rust
+   sources and test code executed too (condition 3 of the
+   rubric), so read the whole diff for those lanes. The `vm`
+   runners hold the CI mesh's SSH key and `sfcbr`
+   credentials, so treat a hit there as a credential
    exposure and not just a build question.
 4. Then run Wave 0 anyway. It is the reading that was
    skipped, and running it late is better than not running
