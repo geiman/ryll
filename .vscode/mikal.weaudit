@@ -128,10 +128,6 @@
       "author": "mikal"
     },
     {
-      "path": "REVIEW-STATE-TEMPLATE.md",
-      "author": "mikal"
-    },
-    {
       "path": "shakenfist-spice-usbredir/README.md",
       "author": "mikal"
     },
@@ -265,10 +261,6 @@
     },
     {
       "path": "tools/browser-offer-probe.py",
-      "author": "mikal"
-    },
-    {
-      "path": ".gitignore",
       "author": "mikal"
     },
     {
@@ -880,10 +872,6 @@
       "author": "mikal"
     },
     {
-      "path": "tools/wave0-scan.sh",
-      "author": "mikal"
-    },
-    {
       "path": "tools/test-crates-standalone.sh",
       "author": "mikal"
     },
@@ -957,10 +945,6 @@
     },
     {
       "path": "tools/test-docker-pull-retry.sh",
-      "author": "mikal"
-    },
-    {
-      "path": "tools/test-wave0-scan.sh",
       "author": "mikal"
     },
     {

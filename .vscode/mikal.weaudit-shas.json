@@ -69,10 +69,6 @@
       "sha": "938ce783e9fb88fa78c9f7f77d60258dbac0002e",
       "date": "2026-12-09"
     },
-    ".gitignore": {
-      "sha": "699123a656b8063ccbc2898ade84ad60c8050f3d",
-      "date": "2026-09-23"
-    },
     ".gitleaksignore": {
       "sha": "1f53f681ae0be57f075ddf35696097b2771a9b0e",
       "date": "2026-11-08"
@@ -88,10 +84,6 @@
     "Makefile": {
       "sha": "2aaa93bcd03b2bdfff7b80f405667ab70067fce6",
       "date": "2026-12-22"
-    },
-    "REVIEW-STATE-TEMPLATE.md": {
-      "sha": "6a462431712cca819d2b86ac012a8b3d9d10ae1a",
-      "date": "2026-07-29"
     },
     "SECURITY.md": {
       "sha": "f5b7858877792de47955ff4e45c944199b05cb52",
@@ -1361,17 +1353,9 @@
       "sha": "6291194d54fb64259540757263974c4afc7c89e0",
       "date": "2026-07-26"
     },
-    "tools/test-wave0-scan.sh": {
-      "sha": "fc62bcbc1ac93f9db399dc6476577f9e8474b6e9",
-      "date": "2026-12-12"
-    },
     "tools/test_click.py": {
       "sha": "d7d0c9274bc1b9bc0d90a35c574bcd6960f904f0",
       "date": "2026-07-26"
-    },
-    "tools/wave0-scan.sh": {
-      "sha": "7dbe94f9258f216ec95e846397c868879937285f",
-      "date": "2026-12-11"
     },
     "tools/web-smoke.sh": {
       "sha": "2c7ed8d71edd16d30c2311c7e275fab8f4763232",
