@@ -173,10 +173,6 @@
       "sha": "60ebe90fb4c0c3a2a08067f08241eae294b0d706",
       "date": "2026-12-09"
     },
-    "docs/spice-protocol.md": {
-      "sha": "e5745d7fdf6e3c0317eac78d92eaeba89d2edfee",
-      "date": "2026-12-18"
-    },
     "docs/troubleshooting.md": {
       "sha": "3898ad2ac6cc5e25c71b1edabf9ac9f24b8a223a",
       "date": "2026-12-13"
@@ -657,10 +653,6 @@
       "sha": "45d1f18f24848a9d0bfad02de1db24b3fced8d5c",
       "date": "2026-10-20"
     },
-    "shakenfist-spice-protocol/src/messages/display.rs": {
-      "sha": "23b2229e820e7a50b8aaa2e6aa9e52fa3764dc39",
-      "date": "2026-10-20"
-    },
     "shakenfist-spice-protocol/src/messages/inputs.rs": {
       "sha": "746c744b03500278b1af4425e2fbfb9c1dd3ffaa",
       "date": "2026-10-20"
@@ -775,10 +767,6 @@
     },
     "shakenfist-spice-renderer/src/channels/cursor.rs": {
       "sha": "85f9e9690e925efb453846f2d08cbbb2a326e290",
-      "date": "2026-12-22"
-    },
-    "shakenfist-spice-renderer/src/channels/display.rs": {
-      "sha": "01811d219e8118000043e09821208f38e6e6cc2e",
       "date": "2026-12-22"
     },
     "shakenfist-spice-renderer/src/channels/display/tests/stream_compositing.rs": {

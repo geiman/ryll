@@ -348,10 +348,6 @@
       "author": "mikal"
     },
     {
-      "path": "shakenfist-spice-protocol/src/messages/display.rs",
-      "author": "mikal"
-    },
-    {
       "path": "shakenfist-spice-protocol/src/messages/inputs.rs",
       "author": "mikal"
     },
@@ -725,10 +721,6 @@
     },
     {
       "path": "shakenfist-spice-protocol/src/messages/main.rs",
-      "author": "mikal"
-    },
-    {
-      "path": "shakenfist-spice-protocol/src/messages",
       "author": "mikal"
     },
     {
@@ -1284,10 +1276,6 @@
       "author": "mikal"
     },
     {
-      "path": "docs/spice-protocol.md",
-      "author": "mikal"
-    },
-    {
       "path": ".github/workflows/fuzz.yml",
       "author": "mikal"
     },
@@ -1392,10 +1380,6 @@
       "author": "mikal"
     },
     {
-      "path": "shakenfist-spice-protocol/src",
-      "author": "mikal"
-    },
-    {
       "path": "shakenfist-spice-protocol/fuzz/fuzz_targets/fuzz_handler_dispatch.rs",
       "author": "mikal"
     },
@@ -1409,10 +1393,6 @@
     },
     {
       "path": "shakenfist-spice-rdp",
-      "author": "mikal"
-    },
-    {
-      "path": "shakenfist-spice-renderer/src/channels/display.rs",
       "author": "mikal"
     },
     {
@@ -1480,14 +1460,6 @@
       "author": "mikal"
     },
     {
-      "path": "shakenfist-spice-renderer/src/channels",
-      "author": "mikal"
-    },
-    {
-      "path": "shakenfist-spice-renderer/src",
-      "author": "mikal"
-    },
-    {
       "path": "shakenfist-spice-webrtc/src/bridge.rs",
       "author": "mikal"
     },
@@ -1513,10 +1485,6 @@
     },
     {
       "path": "shakenfist-spice-renderer/Cargo.toml",
-      "author": "mikal"
-    },
-    {
-      "path": "shakenfist-spice-renderer",
       "author": "mikal"
     },
     {
