@@ -77,8 +77,9 @@ Two notes are specific to this repository:
 - Principle 1's guard is mostly the approval click. Every
   runner here is self-hosted, the Actions
   contributor-approval policy is `all_external_contributors`
-  (checked by hand, see the fork posture section of
-  `docs/ci.md`), and most fork-reachable jobs run the
+  (checked by hand: "The two tiers" in `docs/ci.md` gives
+  the `gh api` command and the `.github/fork-posture.json`
+  declaration), and most fork-reachable jobs run the
   branch's own code (see "What a fork-safe lane may and may
   not do"). Step 7 is the control, not a formality.
 
@@ -220,7 +221,7 @@ and hand the sub-agents the file. The two SHAs are the range
 endpoints: the printed `..` is the form the history scans
 use, while a diff over them is written with three dots
 (merge base to head), as `wave0-scan.sh` does for
-`git diff --stat`. None of them is to work the
+`git diff --stat`. No sub-agent is to work the
 range out for itself: `develop...HEAD` resolves against
 whatever was last fetched, so a stale `develop` pushes the
 merge base back and silently adds other people's commits, as
@@ -413,8 +414,9 @@ mid-review, stop and flag that to the operator.
 
 **Brief for sub-agent:**
 
-Review supply-chain-relevant changes over the range
-Wave 0 resolved:
+Review supply-chain-relevant changes over
+`<base-sha>...<head-sha>` (the range Wave 0 printed; the
+management session fills these in):
 
 - `Cargo.toml` — every new `[dependencies]`,
   `[build-dependencies]`, or `[dev-dependencies]` entry.
@@ -447,13 +449,13 @@ what the feature needs.
 
 **Brief for sub-agent:**
 
-Security review of the diff, over the range Wave 0 resolved.
-This is the same brief as PUSH-AUDIT.md section 2d,
-except that where that section gives
-`${AUDIT_RANGE:-origin/develop...HEAD}` the merge process
-overrides it with the range Wave 0 resolved, so do not pick
-the self-resolved fallback back up. It carries the added lens of "this code came from an external
-contributor, so assume less context than our own code".
+Security review of the diff over `<base-sha>...<head-sha>`
+(the range Wave 0 printed; the management session fills
+these in). Same brief as PUSH-AUDIT.md section 2d, but
+ignore its `${AUDIT_RANGE}` fallback, which resolves against
+the local branch. Added lens: this code came from an
+external contributor, so assume less context than our own
+code.
 
 Check for:
 
@@ -494,7 +496,8 @@ findings have been triaged.
 
 **Brief for sub-agent:**
 
-Review the diff, over the range Wave 0 resolved, for
+Review the diff over `<base-sha>...<head-sha>` (the range
+Wave 0 printed; the management session fills these in) for
 correctness issues. Examples from
 past PRs (see `docs/plans/PLAN-pr23-followup.md`):
 
@@ -686,8 +689,9 @@ Of the 21 fork-reachable jobs in `.github/fork-exposure.json`,
 four check nothing out, two read the branch as data, and
 fifteen run its code. `ci.yml`'s `gitleaks` is the only one
 of those that both reads the branch and carries no fork
-guard, which is why it is the one lane a fork's pull request
-actually runs. It swaps the base branch's `.gitleaks.toml`
+guard, which is why it is the only lane that reads a fork's code
+at all; the gates and `check_paths` run too, but check
+nothing out. It swaps the base branch's `.gitleaks.toml`
 and `.gitleaksignore` in before scanning, so it passes
 condition 2. `mermaid-lint.yml` reads the branch as data too
 but fails condition 2 and stays fork-guarded: it reads
@@ -766,6 +770,12 @@ nothing. `pull_request_target` runs the *base* branch's
 definition, so the fork cannot edit the lane that judges it,
 and it is safe only while no step checks out or runs the
 fork's commit.
+
+Note that `tools/check-fork-guards.py` fails any workflow
+triggered by `pull_request_target` today, because the guard
+expression does not cover that event; adding such a lane
+means extending that check, and the scope note in
+`docs/ci.md`, in the same change.
 
 ### If CI was approved before the branch was read
 

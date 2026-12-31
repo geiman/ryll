@@ -122,6 +122,14 @@ echo 'fn helper() {}' > "$REPO/helper.rs"
 commit
 scan clean
 expect "clean branch passes" 0 "Scanning 1 commit(s)"
+# MERGE-TEMPLATE.md tells sub-agents this first line is the range.
+if head -n1 <<<"$OUT" | grep -qE '^Scanning 1 commit\(s\): .* \([0-9a-f]{12}\) \.\. .* \([0-9a-f]{12}\)$'; then
+    green "PASS: range line has the documented shape"
+else
+    red "FAIL: range line does not match the shape MERGE-TEMPLATE.md documents"
+    sed 's/^/    | /' <<<"$OUT"
+    FAILURES=$((FAILURES + 1))
+fi
 
 # --- Nothing to scan is an error, not a pass.
 scan develop
