@@ -94,10 +94,11 @@ produced.
    based on the `win_head_dist` field from each GLZ header, rather than using
    a fixed cache size. This matches the server's reference window and prevents
    both premature eviction (corrupting cross-frame references) and unbounded
-   memory growth. Beyond the byte cap, only this field and RESET
-   end an image's stay: INVALIDATE_LIST and INVAL_ALL_PIXMAPS name pixmaps in the image cache,
-   whose ids are not the dictionary's, and spice-gtk leaves its dictionary
-   alone for both. (They used to clear it here.)
+   memory growth. Beyond the byte cap, only this field ends an image's stay.
+   INVALIDATE_LIST and INVAL_ALL_PIXMAPS name pixmaps in the image cache,
+   whose ids are not the dictionary's, and RESET comes on one display channel
+   while all of them share the dictionary. spice-gtk leaves its dictionary
+   alone for all three. (They used to clear it here.)
 
    The dictionary holds an image's rows in the order they were sent, because
    that is what the encoder's offsets into it count in. A bottom-up image is

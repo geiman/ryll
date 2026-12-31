@@ -554,9 +554,9 @@ image, any other channel waiting on a cross-frame reference to
 that image is woken immediately instead of polling. The dictionary
 holds each image's rows in the order they were sent, since that is what
 references count in, while the image cache holds them from the top
-down. `INVALIDATE_LIST` and `INVAL_ALL_PIXMAPS` affect only the image
-cache; like spice-gtk, ryll leaves the GLZ dictionary alone for both.
-ryll clears both stores on `RESET`.
+down. `INVALIDATE_LIST`, `INVAL_ALL_PIXMAPS` and `RESET` affect only the
+image cache; like spice-gtk, ryll leaves the GLZ dictionary alone for all
+three.
 
 **LZ** — Simpler variant that only references pixels within the
 current image. No cross-frame dependencies.

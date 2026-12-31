@@ -1713,9 +1713,11 @@ impl DisplayChannel {
             }
 
             display_server::RESET => {
+                // The GLZ dictionary stays, as it does in spice-gtk: every
+                // display channel shares it, and win_head_dist says when an
+                // image leaves it.
                 info!("display: reset");
                 self.image_cache.clear();
-                self.glz_dictionary.clear();
             }
 
             display_server::STREAM_CREATE => {
@@ -5895,13 +5897,14 @@ mod tests {
     }
 
     #[tokio::test]
-    async fn invalidating_pixmaps_leaves_the_glz_dictionary_alone() {
+    async fn neither_invalidating_pixmaps_nor_reset_touches_the_glz_dictionary() {
         let mut list = 1u16.to_le_bytes().to_vec();
         list.push(1); // a pixmap
         list.extend_from_slice(&5u64.to_le_bytes());
         for (msg_type, payload) in [
             (display_server::INVALIDATE_LIST, &list[..]),
             (display_server::INVAL_ALL_PIXMAPS, &[0]), // no channels to wait for
+            (display_server::RESET, &[]),
         ] {
             let (mut channel, mut peers) = test_display_channel().await;
             // The same id in the cache and the dictionary.
@@ -5913,7 +5916,7 @@ mod tests {
             channel
                 .handle_message(msg_type, payload)
                 .await
-                .expect("an invalidation must not error");
+                .expect("the message must not error");
 
             assert!(channel.image_cache.is_empty());
             let copy = glz_1x2(6, 6, 0, true, false, &[0x40, 0, 1]);
