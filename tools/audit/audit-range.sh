@@ -15,11 +15,11 @@
 # and sets AUDIT_BASE, AUDIT_HEAD, AUDIT_RANGE, AUDIT_RANGE_USABLE and
 # AUDIT_RANGE_EMPTY.
 #
-# The range defaults to develop...HEAD -- the pre-push gate, where the
-# work under audit is the unpushed branch.  Override with AUDIT_BASE /
-# AUDIT_HEAD when auditing a master plan's accumulated diff after its
-# phases have already merged; see the "Two ways this runbook is
-# invoked" section of PUSH-AUDIT.md for the derivation.
+# The range defaults to the local develop...HEAD, the pre-push gate.  The
+# runbook's rule is to pass AUDIT_BASE=origin/develop (the audit-range-rule
+# block in PUSH-AUDIT.md); this default does not yet follow it.  Override
+# AUDIT_BASE / AUDIT_HEAD for a master plan's accumulated diff; see "Two
+# ways this runbook is invoked" in PUSH-AUDIT.md.
 #
 # Exit code on failure: 6, in both callers.  Every failure here is an
 # audit that would otherwise report "no findings" because it looked at
