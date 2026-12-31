@@ -764,14 +764,6 @@
       "author": "mikal"
     },
     {
-      "path": "shakenfist-spice-renderer/src/display/surface.rs",
-      "author": "mikal"
-    },
-    {
-      "path": "shakenfist-spice-renderer/src/display",
-      "author": "mikal"
-    },
-    {
       "path": "shakenfist-spice-renderer/src/control/server.rs",
       "author": "mikal"
     },
@@ -1168,10 +1160,6 @@
       "author": "mikal"
     },
     {
-      "path": "docs/web-frontend.md",
-      "author": "mikal"
-    },
-    {
       "path": "ryll/src/app/events.rs",
       "author": "mikal"
     },
@@ -1369,10 +1357,6 @@
     },
     {
       "path": "shakenfist-spice-renderer/src/channels/cursor.rs",
-      "author": "mikal"
-    },
-    {
-      "path": "shakenfist-spice-renderer/src/channels/inputs.rs",
       "author": "mikal"
     },
     {
