@@ -216,10 +216,6 @@
       "author": "mikal"
     },
     {
-      "path": "tools/audit/audit-range.sh",
-      "author": "mikal"
-    },
-    {
       "path": "tools/audit/filter-println-hits.py",
       "author": "mikal"
     },
@@ -241,10 +237,6 @@
     },
     {
       "path": "tools/audit/wave2-mechanical.sh",
-      "author": "mikal"
-    },
-    {
-      "path": "tools/audit",
       "author": "mikal"
     },
     {
@@ -941,10 +933,6 @@
     },
     {
       "path": "ryll/src/web/cursor.rs",
-      "author": "mikal"
-    },
-    {
-      "path": "MERGE-TEMPLATE.md",
       "author": "mikal"
     },
     {

@@ -85,10 +85,6 @@
       "sha": "4669b137c77fd6dc1770617898185852645f6d80",
       "date": "2026-12-22"
     },
-    "MERGE-TEMPLATE.md": {
-      "sha": "0140d2ec3450f2d92a459e06b03f17b20e97eabf",
-      "date": "2026-12-11"
-    },
     "Makefile": {
       "sha": "2aaa93bcd03b2bdfff7b80f405667ab70067fce6",
       "date": "2026-12-22"
@@ -1108,10 +1104,6 @@
     "shakenfist-spice-webrtc/tests/loopback.rs": {
       "sha": "5ea42e69ef543f1ef8eef373c7fdb4ff3b41954e",
       "date": "2026-12-13"
-    },
-    "tools/audit/audit-range.sh": {
-      "sha": "7d2ec8fd099b53103c5734e2dc3c891b409e6226",
-      "date": "2026-09-23"
     },
     "tools/audit/filter-println-hits.py": {
       "sha": "902cb409d633398bdcab77a02ad575139e7b2e78",
