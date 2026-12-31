@@ -214,12 +214,13 @@ Scanning 5 commit(s): origin/develop (0123456789ab) .. pr995-review (cdef0123456
 **That line is the range, and it is what every sub-agent
 brief below is given.** Copy the two SHAs into each brief, or
 write the patch out once with
-`git diff <base-sha>...<head-sha> > /tmp/pr<NN>.patch` and
-hand the sub-agents the file. None of them is to work the
+`PATCH=$(mktemp /tmp/pr<NN>-XXXXXX.patch); git diff <base-sha>...<head-sha> > "$PATCH"`
+and hand the sub-agents the file. None of them is to work the
 range out for itself: `develop...HEAD` resolves against
-whatever the local `develop` happens to be, so a stale clone
-silently narrows the review, and a branch merged from a newer
-`develop` silently widens it to other people's commits.
+whatever was last fetched, so a stale `develop` pushes the
+merge base back and silently adds other people's commits, as
+does a branch that merged a newer `develop`; a review checkout
+the contributor has since pushed past silently narrows it.
 
 | Check | Tool | Looks for |
 |-------|------|-----------|
@@ -441,8 +442,7 @@ what the feature needs.
 
 **Brief for sub-agent:**
 
-Security review of the diff (`git diff "${AUDIT_RANGE:-origin/develop...HEAD}"`,
-which the management session replaces with the resolved range).
+Security review of the diff, over the range Wave 0 resolved.
 This is the same brief as PUSH-AUDIT.md section 2d,
 with the added lens of "this code came from an external
 contributor, so assume less context than our own code".
@@ -669,16 +669,18 @@ build failure the smoke tier never got to report.
 
 ### What a fork-safe lane may and may not do
 
-ryll has exactly one such lane, and the rubric is what says
-so. Of the 21 fork-reachable jobs in
+ryll has exactly one lane whose shape would satisfy the
+rubric if it ran on `pull_request_target`. On today's
+`pull_request` trigger none satisfies condition 1, because
+GitHub runs the merge ref's workflow definition. Of the 21 fork-reachable jobs in
 `.github/fork-exposure.json`, four check nothing out, two
 read the branch as data, and fifteen run its code.
 `ci.yml`'s `gitleaks` is the only one of those that both
 reads the branch and carries no fork guard, which is why it
 is the one lane a fork's pull request actually runs.
-`mermaid-lint.yml` reads the branch as data too, and would
-pass the rubric, but stays fork-guarded because a fork can
-edit the workflow that invokes it.
+`mermaid-lint.yml` reads the branch as data too, but fails
+condition 1 for the same reason and stays fork-guarded: a fork
+can edit the workflow that invokes it.
 
 Note what the allowlist in `tools/check-fork-guards.py` does
 and does not say. Its seven entries are jobs that need no
